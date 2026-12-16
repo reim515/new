@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>国境ドロー！</title>
+<meta name="claude:search" content="国境が消えた地図に線を引いて、となり合う国どうしの国境をあてる地理ゲーム。2〜6か国をランダムまたは自分で選び、ペンで国境を描いて決定すると、何％正確かが判定され、点数に応じてお祝いのエフェクトが出る。国境当てクイズ、地図お絵かきゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--sea:light-dark(#2f8ad3,#0f3a60);--sea2:light-dark(#1d6db5,#0a2945);
+--land:light-dark(#fffdf5,#eef2f6);--ctx:light-dark(#a7d0ef,#2a5f8f);--ctxl:light-dark(#86bce6,#2d669c);
+--grat:light-dark(#4b9de0,#164a76);--coast:light-dark(#13243a,#0b1a2b);
+--ink:light-dark(#13243a,#eef4fb);--panel:light-dark(#ffffff,#0f2338);--soft:light-dark(#eef4fa,#17324e);
+--line:light-dark(#d8e3ee,#25476a);--mute:light-dark(#5a6b80,#9fb5cb);
+--accent:#ff3d7f;--accent2:#ffcf33;--pen:#13243a;--answer:#ff2d55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:var(--sea2);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px 18px;padding:10px 18px;color:#fff;background:var(--sea2);flex-wrap:wrap}
+h1{margin:0;font-size:30px;line-height:1.05;font-weight:900;letter-spacing:.02em}
+h1 b{color:var(--accent2)}
+header p{margin:0;opacity:.85;font-size:14px;flex:1}
+#stats{font-size:13px;opacity:.9;display:flex;gap:12px}
+#stats b{font-size:16px}
+.ghost{background:#ffffff22;border:0;border-radius:999px;padding:6px 14px;min-height:36px;color:#fff;font-size:13px;font-weight:700}
+main{flex:1;display:flex;min-height:0}
+.stage{position:relative;flex:1;background:var(--sea);overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.stage.pen #map{cursor:crosshair}.stage.erase #map{cursor:cell}.stage.fill #map{cursor:copy}.stage.pick #map{cursor:pointer}
+.hint{position:absolute;left:12px;bottom:12px;background:#0b1d31cc;color:#fff;font-size:13px;padding:6px 12px;border-radius:999px;pointer-events:none;max-width:calc(100% - 24px)}
+.hint:empty{display:none}
+.panel{width:370px;flex:none;background:var(--panel);overflow-y:auto;padding:18px 18px 24px;display:flex;flex-direction:column;gap:14px}
+.panel>div{display:flex;flex-direction:column;gap:14px}
+.panel [hidden]{display:none!important}
+h2{margin:0;font-size:22px;line-height:1.15;font-weight:900}
+h3{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:800}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:2px solid var(--line);background:var(--panel);border-radius:12px;min-height:44px;padding:4px 14px;font-weight:800;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.seg.wide button{flex:1}
+.go{border:0;border-radius:16px;background:var(--accent);color:#fff;font-weight:900;font-size:22px;min-height:58px;box-shadow:0 5px 0 #c4195a;transition:transform .08s}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #c4195a}
+.go:disabled{opacity:.4;cursor:not-allowed}
+.sub{border:2px solid var(--line);background:var(--panel);border-radius:14px;min-height:46px;font-weight:800;padding:4px 12px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.how{margin:0;padding:12px 14px 12px 34px;background:var(--soft);border-radius:14px;font-size:14px}
+.how li+li{margin-top:4px}
+input[type=search]{-webkit-user-select:text;user-select:text;width:100%;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+.list{display:flex;flex-wrap:wrap;gap:6px;max-height:230px;overflow-y:auto;padding:2px}
+.list button{border:0;background:var(--soft);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;min-height:36px}
+.list button.adj{background:light-dark(#fff1c2,#4a3d10)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:36px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;color:#13243a;min-height:36px}
+.chip i{font-style:normal;opacity:.7}
+.note{font-size:13px;color:var(--mute);margin:0}
+.legend{display:flex;flex-direction:column;gap:6px}
+.legend button{display:flex;align-items:center;gap:10px;border:2px solid transparent;background:var(--soft);border-radius:12px;padding:6px 12px;min-height:44px;font-weight:800;text-align:start}
+.legend button[aria-pressed=true]{border-color:var(--ink)}
+.dot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px #0003}
+.status{font-size:14px;font-weight:700;padding:10px 12px;border-radius:12px;background:var(--soft)}
+.status.ok{background:light-dark(#dcf7e6,#123d26)}
+.status.warn{background:light-dark(#ffe9ef,#4a1426)}
+.score{display:flex;align-items:baseline;gap:6px}
+.score b{font-size:64px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.score span{font-size:24px;font-weight:900}
+.tier{font-size:30px;font-weight:900;line-height:1.1}
+.tier small{display:block;font-size:14px;font-weight:700;color:var(--mute);margin-top:4px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:14px;font-weight:700}
+.bar .t{height:14px;border-radius:7px;background:var(--soft);overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:7px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.bar em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
+.best{font-size:13px;color:var(--mute);margin:0}
+.badge{display:inline-block;background:var(--accent2);color:#13243a;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:900;margin-inline-start:6px;vertical-align:middle}
+.pop{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center}
+.pop div{font-weight:900;font-size:clamp(52px,11vw,128px);line-height:1;color:#fff;-webkit-text-stroke:3px #13243a;paint-order:stroke fill;text-shadow:0 6px 0 #13243a}
+.pop small{display:block;font-size:clamp(16px,2.4vw,24px);-webkit-text-stroke:0;text-shadow:0 2px 6px #0008;margin-top:12px}
+.pop .god{background:linear-gradient(90deg,#ff3d7f,#ffcf33,#3ccf7e,#2fb6ff,#8a6cff,#ff3d7f);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:3px #fff;text-shadow:none;filter:drop-shadow(0 6px 0 #13243a);animation:popin .7s cubic-bezier(.2,1.6,.4,1) both,rain 1.2s linear infinite,glow 1s ease-in-out infinite alternate}
+.pop .hi{color:var(--accent2);animation:popin .6s cubic-bezier(.2,1.6,.4,1) both,wig 1s ease-in-out .6s infinite}
+.pop .mid{color:#fff;animation:popin .5s cubic-bezier(.2,1.5,.4,1) both}
+.pop .ok{color:#9be7ff;animation:bounce .9s cubic-bezier(.3,1.6,.5,1) both}
+.pop .low{color:#c7d3e0;animation:droop 1.4s ease-out both}
+.pop.out div{animation:fadeout .5s ease-in forwards}
+@keyframes popin{0%{transform:scale(.2) rotate(-10deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes rain{to{background-position:200% 0}}
+@keyframes glow{to{filter:drop-shadow(0 6px 0 #13243a) drop-shadow(0 0 24px #fff8)}}
+@keyframes wig{50%{transform:rotate(-3deg) scale(1.05)}}
+@keyframes bounce{0%{transform:translateY(-60vh)}60%{transform:translateY(0)}75%{transform:translateY(-30px)}100%{transform:none}}
+@keyframes droop{0%{transform:translateY(-20px);opacity:0}40%{opacity:1;transform:none}70%{transform:rotate(4deg) translateY(10px)}100%{transform:rotate(3deg) translateY(16px)}}
+@keyframes fadeout{to{opacity:0;transform:scale(.8)}}
+.flash{position:absolute;inset:0;background:#fff;pointer-events:none;animation:flash .6s ease-out forwards}
+@keyframes flash{from{opacity:.85}to{opacity:0}}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800}
+@media (max-width:860px){
+ main{flex-direction:column}
+ .stage{flex:1 1 56%;min-height:280px}
+ .panel{width:auto;flex:0 1 auto;max-height:46dvh;padding:14px}
+ h1{font-size:24px}header p{display:none}
+ .score b{font-size:48px}
+ .legend{flex-direction:row;flex-wrap:wrap}.legend button{min-height:40px;padding:4px 10px}
+ #toolNote,.how{display:none}
+ h2{font-size:19px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <h1>国境<b>ドロー！</b></h1>
+ <p>国境が消えた地図に、線を引いて国を分けよう</p>
+ <div id="stats"></div>
+ <button class="ghost" id="mute" aria-pressed="false">音 ON</button>
+</header>
+<main>
+ <section class="stage pick" id="stage">
+  <canvas id="map" aria-label="地図"></canvas>
+  <div class="loading" id="loading">地図を読みこみ中…</div>
+  <div class="pop" id="pop"></div>
+  <div class="hint" id="hint"></div>
+ </section>
+ <aside class="panel">
+  <div id="setup">
+   <h2>どこの国境を描く？</h2>
+   <div class="seg wide" id="modeSeg">
+    <button data-v="random" aria-pressed="true">おまかせ</button>
+    <button data-v="manual" aria-pressed="false">自分で選ぶ</button>
+   </div>
+   <div id="randomBox">
+    <h3>となり合う国の数</h3>
+    <div class="seg" id="countSeg"></div>
+    <h3 style="margin-top:12px">地域</h3>
+    <div class="seg" id="regionSeg"></div>
+   </div>
+   <div id="manualBox" hidden>
+    <h3>選んだ国 <span id="pickN"></span></h3>
+    <div class="chips" id="chips"></div>
+    <input type="search" id="search" placeholder="国名でさがす（例：フランス）" autocomplete="off">
+    <p class="note" id="listNote"></p>
+    <div class="list" id="list"></div>
+   </div>
+   <button class="go" id="start">スタート！</button>
+   <ol class="how">
+    <li>国境が消えた地図が出てくるよ</li>
+    <li>ペンで線を引いて、国どうしを分けよう</li>
+    <li>「決定！」で何％正確かを判定！</li>
+   </ol>
+  </div>
+  <div id="play" hidden>
+   <h2 id="playTitle"></h2>
+   <div class="seg wide" id="toolSeg">
+    <button data-v="pen" aria-pressed="true">ペン</button>
+    <button data-v="erase" aria-pressed="false">消しゴム</button>
+    <button data-v="fill" aria-pressed="false">塗る</button>
+   </div>
+   <p class="note" id="toolNote"></p>
+   <div class="legend" id="legend"></div>
+   <div class="row">
+    <button class="sub" id="undo">元に戻す</button>
+    <button class="sub" id="clear">ぜんぶ消す</button>
+   </div>
+   <div class="status" id="status"></div>
+   <button class="go" id="submit">決定！</button>
+   <button class="sub" id="quit">やめて設定にもどる</button>
+  </div>
+  <div id="result" hidden>
+   <div class="tier" id="tier"></div>
+   <div><h3>正確さ</h3><div class="score"><b id="scoreNum">0</b><span>%</span></div></div>
+   <p class="best" id="best"></p>
+   <div class="bars" id="bars"></div>
+   <div>
+    <h3>地図の表示</h3>
+    <div class="seg wide" id="viewSeg">
+     <button data-v="compare" aria-pressed="true">くらべる</button>
+     <button data-v="answer" aria-pressed="false">正解</button>
+     <button data-v="mine" aria-pressed="false">自分の</button>
+    </div>
+   </div>
+   <p class="note" id="viewNote"></p>
+   <button class="go" id="next">つぎの問題へ</button>
+   <div class="row">
+    <button class="sub" id="retry">同じ国でもう一回</button>
+    <button class="sub" id="back">設定にもどる</button>
+   </div>
+  </div>
+ </aside>
+</main>
+<canvas id="fx"></canvas>
+<script type="application/json" id="world">/*DATA*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

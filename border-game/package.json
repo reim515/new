@@ -1,0 +1,14 @@
+{
+  "name": "border-game",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "prep": "node prep-data.mjs" },
+  "devDependencies": {
+    "d3-geo": "^3.1.2",
+    "esbuild": "^0.28.2",
+    "polylabel": "^2.1.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
+    "world-countries": "^5.1.0"
+  }
+}
