@@ -32,6 +32,12 @@ header p{margin:0;opacity:.85;font-size:14px;flex:1}
 main{flex:1;display:flex;min-height:0}
 .stage{position:relative;flex:1;background:var(--sea);overflow:hidden}
 #map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.stage.move #map,.stage.panning #map{cursor:grab}.stage.move #map:active,.stage.panning #map:active{cursor:grabbing}
+.zoom{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;align-items:center;gap:4px;background:#0b1d31cc;padding:6px;border-radius:16px;color:#fff}
+.zoom button{width:44px;height:44px;border:0;border-radius:12px;background:#ffffff22;color:#fff;font-size:22px;font-weight:900;line-height:1}
+.zoom button:disabled{opacity:.35;cursor:default}
+.zoom .zfit{font-size:12px}
+.zoom span{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
 .stage.pen #map{cursor:crosshair}.stage.erase #map{cursor:cell}.stage.fill #map{cursor:copy}.stage.pick #map{cursor:pointer}
 .hint{position:absolute;left:12px;bottom:12px;background:#0b1d31cc;color:#fff;font-size:13px;padding:6px 12px;border-radius:999px;pointer-events:none;max-width:calc(100% - 24px)}
 .hint:empty{display:none}
@@ -43,7 +49,7 @@ h3{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:800}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{border:2px solid var(--line);background:var(--panel);border-radius:12px;min-height:44px;padding:4px 14px;font-weight:800;font-size:15px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-.seg.wide button{flex:1}
+.seg.wide button{flex:1;padding-inline:6px}
 .go{border:0;border-radius:16px;background:var(--accent);color:#fff;font-weight:900;font-size:22px;min-height:58px;box-shadow:0 5px 0 #c4195a;transition:transform .08s}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #c4195a}
 .go:disabled{opacity:.4;cursor:not-allowed}
@@ -126,6 +132,12 @@ input[type=search]{-webkit-user-select:text;user-select:text;width:100%;font:inh
   <div class="loading" id="loading">地図を読みこみ中…</div>
   <div class="pop" id="pop"></div>
   <div class="hint" id="hint"></div>
+  <div class="zoom" role="group" aria-label="拡大縮小">
+   <button id="zin" aria-label="拡大">＋</button>
+   <span id="zlabel">×1.0</span>
+   <button id="zout" aria-label="縮小">－</button>
+   <button id="zfit" class="zfit">全体</button>
+  </div>
  </section>
  <aside class="panel">
   <div id="setup">
@@ -160,6 +172,7 @@ input[type=search]{-webkit-user-select:text;user-select:text;width:100%;font:inh
     <button data-v="pen" aria-pressed="true">ペン</button>
     <button data-v="erase" aria-pressed="false">消しゴム</button>
     <button data-v="fill" aria-pressed="false">塗る</button>
+    <button data-v="move" aria-pressed="false">移動</button>
    </div>
    <p class="note" id="toolNote"></p>
    <div class="legend" id="legend"></div>

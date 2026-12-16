@@ -42,6 +42,8 @@ let bests = store.get('bests', {});
 // ---------- canvas / view ----------
 const stage = $('stage'), cv = $('map'), ctx = cv.getContext('2d');
 let dpr = 1, cw = 0, ch = 0, VW = 1000, VH = 700, k = 1, ox = 0, oy = 0;
+let bk = 1, box = 0, boy = 0, z = 1, panx = 0, pany = 0; // fit transform + user zoom/pan
+const ZMAX = 10;
 let R = null;        // current round
 let world = null;    // world (setup) view
 let base = null;     // pre-rendered base layer
@@ -67,9 +69,21 @@ function sizeCanvas() {
   fit();
 }
 function fit() {
-  k = Math.min(cw / VW, ch / VH) * dpr;
-  ox = (cw * dpr - VW * k) / 2; oy = (ch * dpr - VH * k) / 2;
+  bk = Math.min(cw / VW, ch / VH) * dpr;
+  box = (cw * dpr - VW * bk) / 2; boy = (ch * dpr - VH * bk) / 2;
+  clampPan();
 }
+function applyZoom() { k = bk * z; ox = box * z + panx; oy = boy * z + pany; }
+function clampPan() {
+  // keep the centre of the screen over the map
+  const mx = cv.width / 2, my = cv.height / 2;
+  const l = box * z, r = (VW * bk + box) * z, t = boy * z, b = (VH * bk + boy) * z;
+  panx = Math.min(mx - l, Math.max(mx - r, panx));
+  pany = Math.min(my - t, Math.max(my - b, pany));
+  if (z <= 1.0001) { z = 1; panx = 0; pany = 0; }
+  applyZoom();
+}
+function resetZoom() { z = 1; panx = 0; pany = 0; applyZoom(); zoomUI(); }
 const px = n => n * dpr / k; // css px -> logical units
 function toLogical(e) {
   const r = cv.getBoundingClientRect();
@@ -78,7 +92,7 @@ function toLogical(e) {
 function logicalDims() {
   const r = stage.getBoundingClientRect();
   const asp = Math.min(1.5, Math.max(0.55, r.height / Math.max(1, r.width)));
-  return asp > 1 ? [Math.round(1000 / asp), 1000] : [1000, Math.round(1000 * asp)];
+  return asp > 1 ? [Math.round(1200 / asp), 1200] : [1200, Math.round(1200 * asp)];
 }
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
@@ -88,6 +102,7 @@ function buildWorld() {
   const proj = geoNaturalEarth1().rotate([-150, 0]).fitExtent([[10, 10], [VW - 10, VH - 10]], { type: 'Sphere' });
   world = { proj, path: geoPath(proj) };
 }
+let WORLD_IN = null, WORLD_OUT = null;
 function renderWorld() {
   if (!world) return;
   const b = mkCanvas(cv.width, cv.height), c = b.getContext('2d');
@@ -106,14 +121,15 @@ function renderWorld() {
     if (S.mode === 'manual' && pi >= 0) fill = COLORS[pi];
     c.beginPath(); path(cc.f); c.fillStyle = fill; c.fill();
   }
-  c.beginPath(); path(mesh(topo, topo.objects.countries, (a, b2) => a !== b2)); c.strokeStyle = pal.ctxl; c.lineWidth = px(0.7); c.stroke();
-  c.beginPath(); path(mesh(topo, topo.objects.countries, (a, b2) => a === b2)); c.strokeStyle = pal.coast; c.globalAlpha = .35; c.lineWidth = px(0.8); c.stroke(); c.globalAlpha = 1;
+  c.beginPath(); path(WORLD_IN || (WORLD_IN = mesh(topo, topo.objects.countries, (a, b2) => a !== b2))); c.strokeStyle = pal.ctxl; c.lineWidth = px(0.7); c.stroke();
+  c.beginPath(); path(WORLD_OUT || (WORLD_OUT = mesh(topo, topo.objects.countries, (a, b2) => a === b2))); c.strokeStyle = pal.coast; c.globalAlpha = .35; c.lineWidth = px(0.8); c.stroke(); c.globalAlpha = 1;
+  b.vz = z; b.vx = panx; b.vy = pany;
   base = b;
 }
 
 // ---------- round ----------
 function buildRound(ids, dims) {
-  [VW, VH] = dims || logicalDims(); fit();
+  [VW, VH] = dims || logicalDims(); z = 1; panx = 0; pany = 0; fit();
   const W = VW, H = VH, n = W * H;
   const geoms = ids.map(i => G[i]);
   const union = merge(topo, geoms);
@@ -155,9 +171,10 @@ function renderRoundBase() {
   const inR = new Set(R.ids), inG = new Set(R.ids.map(i => G[i]));
   c.beginPath(); for (const cc of C) if (!inR.has(cc.i)) path(cc.f);
   c.fillStyle = pal.ctx; c.fill();
-  c.beginPath(); path(mesh(topo, topo.objects.countries, (a, b2) => !(inG.has(a) && inG.has(b2)))); c.strokeStyle = pal.ctxl; c.lineWidth = px(1); c.stroke();
+  c.beginPath(); path(R.ctxMesh || (R.ctxMesh = mesh(topo, topo.objects.countries, (a, b2) => !(inG.has(a) && inG.has(b2))))); c.strokeStyle = pal.ctxl; c.lineWidth = px(1); c.stroke();
   c.beginPath(); path(R.union); c.fillStyle = pal.land; c.fill();
   c.lineJoin = 'round'; c.strokeStyle = pal.coast; c.lineWidth = px(2.4); c.stroke();
+  b.vz = z; b.vx = panx; b.vy = pany;
   base = b;
 }
 
@@ -165,12 +182,13 @@ function renderRoundBase() {
 const bcv = { c: null, o: null };
 function strokeLine(o, pts) { o.beginPath(); o.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) o.lineTo(pts[i].x, pts[i].y); if (pts.length === 1) o.lineTo(pts[0].x + .01, pts[0].y); o.stroke(); }
 
+const bw = w => Math.max(2.2, w); // lines must be >=2.2 raster px to block 4-way flood fill
 function partition() {
   const { W, H, mask, seeds } = R, n = W * H;
   if (!bcv.c || bcv.c.width !== W || bcv.c.height !== H) { bcv.c = mkCanvas(W, H); bcv.o = bcv.c.getContext('2d', { willReadFrequently: true }); }
   const o = bcv.o;
   o.clearRect(0, 0, W, H); o.lineCap = 'round'; o.lineJoin = 'round'; o.strokeStyle = '#000';
-  for (const s of S.strokes) { o.lineWidth = s.w; strokeLine(o, s.pts); }
+  for (const s of S.strokes) { o.lineWidth = bw(s.w); strokeLine(o, s.pts); }
   let d = o.getImageData(0, 0, W, H).data;
   let bar = new Uint8Array(n);
   for (let p = 0; p < n; p++) bar[p] = d[p * 4 + 3] > 16 ? 1 : 0;
@@ -181,7 +199,7 @@ function partition() {
     for (const end of [0, 1]) { const e = extendEnd(s, end, bar, mask, W, H); if (e) ext.push({ w: s.w, pts: e }); }
   }
   if (ext.length) {
-    for (const e of ext) { o.lineWidth = e.w; strokeLine(o, e.pts); }
+    for (const e of ext) { o.lineWidth = bw(e.w); strokeLine(o, e.pts); }
     d = o.getImageData(0, 0, W, H).data;
     for (let p = 0; p < n; p++) bar[p] = d[p * 4 + 3] > 16 ? 1 : 0;
   }
@@ -257,7 +275,7 @@ function extendEnd(s, end, bar, mask, W, H) {
   if (!B) B = end ? pts[0] : pts[m - 1];
   let dx = A.x - B.x, dy = A.y - B.y; const L = Math.hypot(dx, dy); if (L < 2) return null;
   dx /= L; dy /= L;
-  const maxT = Math.max(28, px(36)), skip = s.w + 2;
+  const maxT = Math.max(10, px(36)), skip = bw(s.w) + 2;
   for (let t = 1; t <= maxT; t++) {
     const x = A.x + dx * t, y = A.y + dy * t, xi = Math.round(x), yi = Math.round(y);
     if (xi < 0 || yi < 0 || xi >= W || yi >= H) return [A, { x, y }];
@@ -294,7 +312,14 @@ const draw = () => { if (!raf) raf = requestAnimationFrame(frame); };
 function frame(now) {
   raf = 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (base) ctx.drawImage(base, 0, 0); else { ctx.fillStyle = pal.sea; ctx.fillRect(0, 0, cv.width, cv.height); }
+  ctx.fillStyle = pal.sea; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (base) {
+    const r = z / base.vz;
+    ctx.imageSmoothingEnabled = true;
+    ctx.setTransform(r, 0, 0, r, panx - base.vx * r, pany - base.vy * r);
+    ctx.drawImage(base, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
   if (!R || S.screen === 'setup') return;
   ctx.setTransform(k, 0, 0, k, ox, oy);
   ctx.imageSmoothingEnabled = true;
@@ -362,13 +387,51 @@ function segDist(p, a, b) {
   let t = L ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
+// Pointer handling: one finger/mouse = current tool, two fingers = pinch zoom + pan,
+// drag to pan in the world view, result view, with the 移動 tool, right/middle button or Space.
+const ptrs = new Map();
+let gest = null, drag = null, block = false, spaceDown = false;
+const cpt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr }; };
+function zoomAt(fx, fy, nz) {
+  nz = Math.min(ZMAX, Math.max(1, nz));
+  const r = nz / z;
+  panx = fx - (fx - panx) * r; // keep the point under the finger/cursor fixed
+  pany = fy - (fy - pany) * r;
+  z = nz; clampPan(); afterZoom();
+}
+let baseT = 0;
+function afterZoom() {
+  zoomUI(); draw();
+  clearTimeout(baseT);
+  baseT = setTimeout(() => { if (S.screen === 'setup') renderWorld(); else if (R) renderRoundBase(); draw(); }, 140);
+}
+function zoomUI() {
+  $('zlabel').textContent = '×' + (z < 9.95 ? z.toFixed(1) : Math.round(z));
+  $('zout').disabled = z <= 1.0001; $('zin').disabled = z >= ZMAX - .001; $('zfit').disabled = z <= 1.0001;
+}
+function cancelTool() {
+  cur = null;
+  if (erasing) { erasing = false; if (erasedAny) update(); }
+}
+function wantsPan(e) {
+  return S.screen !== 'play' || S.tool === 'move' || e.button === 1 || e.button === 2 || spaceDown;
+}
+cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
-  if (S.screen === 'setup') return pickOnWorld(e);
-  if (S.screen !== 'play') return;
   e.preventDefault();
-  cv.setPointerCapture(e.pointerId);
+  try { cv.setPointerCapture(e.pointerId); } catch { }
+  ptrs.set(e.pointerId, cpt(e));
+  if (ptrs.size === 2) {
+    cancelTool(); drag = null;
+    const [p1, p2] = [...ptrs.values()];
+    gest = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1, mx: (p1.x + p2.x) / 2, my: (p1.y + p2.y) / 2, z };
+    return;
+  }
+  if (ptrs.size > 2 || block) return;
+  if (wantsPan(e)) { drag = { ...cpt(e), sx: e.clientX, sy: e.clientY, moved: false }; return; }
+  if (S.screen !== 'play') return;
   const p = toLogical(e);
-  if (S.tool === 'pen') { cur = { w: Math.min(7, Math.max(2.2, px(3.4))), pts: [{ x: +p.x.toFixed(1), y: +p.y.toFixed(1) }] }; }
+  if (S.tool === 'pen') { cur = { w: +Math.min(7, px(3.2)).toFixed(2), pts: [{ x: +p.x.toFixed(1), y: +p.y.toFixed(1) }] }; }
   else if (S.tool === 'erase') { const snap = JSON.stringify({ s: S.strokes, o: S.overrides }); erasing = true; erasedAny = false; if (eraseAt(p)) { erasedAny = true; S.hist.push(snap); } }
   else if (S.tool === 'fill') {
     const x = Math.round(p.x), y = Math.round(p.y);
@@ -378,21 +441,58 @@ cv.addEventListener('pointerdown', e => {
   draw();
 });
 cv.addEventListener('pointermove', e => {
-  if (S.screen !== 'play') return;
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, cpt(e));
+  if (gest && ptrs.size >= 2) {
+    const [p1, p2] = [...ptrs.values()];
+    const d = Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1, mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    panx += mx - gest.mx; pany += my - gest.my; gest.mx = mx; gest.my = my;
+    zoomAt(mx, my, gest.z * d / gest.d);
+    return;
+  }
+  if (drag) {
+    const c = cpt(e);
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+    drag.moved = true;
+    panx += c.x - drag.x; pany += c.y - drag.y; drag.x = c.x; drag.y = c.y;
+    clampPan(); afterZoom();
+    return;
+  }
+  if (S.screen !== 'play' || block) return;
   if (cur) {
     const p = toLogical(e), l = cur.pts[cur.pts.length - 1];
-    if (Math.hypot(p.x - l.x, p.y - l.y) >= 1.5) { cur.pts.push({ x: +p.x.toFixed(1), y: +p.y.toFixed(1) }); draw(); }
+    if (Math.hypot(p.x - l.x, p.y - l.y) >= Math.max(.4, px(1.5))) { cur.pts.push({ x: +p.x.toFixed(1), y: +p.y.toFixed(1) }); draw(); }
   } else if (erasing) {
     const snap = JSON.stringify({ s: S.strokes, o: S.overrides });
     if (eraseAt(toLogical(e))) { if (!erasedAny) S.hist.push(snap); erasedAny = true; P && update(); }
   }
 });
-const endPtr = () => {
+const endPtr = e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (gest) { if (ptrs.size < 2) { gest = null; block = ptrs.size > 0; } return; }
+  if (block) { if (!ptrs.size) block = false; return; }
+  if (drag) {
+    const tap = !drag.moved; drag = null;
+    if (tap && S.screen === 'setup' && e.type === 'pointerup') pickOnWorld(e);
+    return;
+  }
   if (cur) { const c = cur; cur = null; if (c.pts.length >= 2) { snapshotHist(); S.strokes.push(c); } update(); }
   if (erasing) { erasing = false; if (erasedAny) update(); }
 };
 cv.addEventListener('pointerup', endPtr);
 cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const c = cpt(e), dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  zoomAt(c.x, c.y, z * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)));
+}, { passive: false });
+const zoomBtn = f => zoomAt(cv.width / 2, cv.height / 2, z * f);
+$('zin').addEventListener('click', () => zoomBtn(1.6));
+$('zout').addEventListener('click', () => zoomBtn(1 / 1.6));
+$('zfit').addEventListener('click', () => { resetZoom(); afterZoom(); });
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.matches('input,button')) { spaceDown = true; stage.classList.add('panning'); e.preventDefault(); } });
+addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; stage.classList.remove('panning'); } });
 
 function pickOnWorld(e) {
   const p = toLogical(e), ll = world.proj.invert([p.x, p.y]);
@@ -486,6 +586,7 @@ function randomCluster(n, region) {
 
 function startRound(ids, dims, restore) {
   R = buildRound(ids, dims);
+  if (restore?.zoom) { [z, panx, pany] = restore.zoom; clampPan(); }
   R.truthImg = labelImage(R.truth, false);
   lastKey = R.key;
   S.strokes = restore?.strokes || []; S.overrides = restore?.overrides || []; S.hist = [];
@@ -496,8 +597,8 @@ function startRound(ids, dims, restore) {
   $('playTitle').textContent = `${ids.length}か国の国境を描こう`;
   renderLegend(); setTool(S.tool === 'fill' ? 'pen' : S.tool);
   $('pop').innerHTML = '';
-  update();
-  hint('ペンで線を引いて、国を分けよう', 3500);
+  update(); zoomUI();
+  hint('ペンで線を引いて国を分けよう。ピンチやホイールで拡大できるよ', 4000);
 }
 function newRound() {
   let ids;
@@ -517,10 +618,11 @@ const TOOL_NOTES = {
   pen: '海から海へ、または線から線へ引くと国が分かれます。線の端が少し足りなくても自動でつなぎます。',
   erase: 'なぞった線を消します。',
   fill: '下の国名をえらんでから、色を変えたい場所をタップ。島や飛び地に便利です。',
+  move: 'ドラッグで地図を動かします。ほかの道具でも、2本指・右ドラッグ・スペース＋ドラッグで動かせます。',
 };
 function setTool(t) {
   S.tool = t; seg('toolSeg', t);
-  stage.classList.remove('pen', 'erase', 'fill'); stage.classList.add(t);
+  stage.classList.remove('pen', 'erase', 'fill', 'move'); stage.classList.add(t);
   $('toolNote').textContent = TOOL_NOTES[t];
   for (const b of $('legend').querySelectorAll('button')) b.setAttribute('aria-pressed', String(t === 'fill' && +b.dataset.k === S.active));
 }
@@ -551,18 +653,20 @@ function viewNote() {
 }
 document.addEventListener('keydown', e => {
   if (e.target.matches('input')) return;
+  { if (e.key === '+' || e.key === ';' || e.key === '=') { zoomBtn(1.4); return; } if (e.key === '-') { zoomBtn(1 / 1.4); return; } if (e.key === '0') { resetZoom(); afterZoom(); return; } }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { if (S.screen === 'play') { e.preventDefault(); undo(); } return; }
   if (S.screen !== 'play') return;
-  if (e.key === 'p') setTool('pen'); else if (e.key === 'e') setTool('erase'); else if (e.key === 'f') setTool('fill');
+  if (e.key === 'p') setTool('pen'); else if (e.key === 'e') setTool('erase'); else if (e.key === 'f') setTool('fill'); else if (e.key === 'm') setTool('move');
   else if (e.key === 'Enter') submit();
 });
 
 function toSetup() {
   S.screen = 'setup'; R = null; P = null; anim = null;
-  stage.classList.remove('pen', 'erase', 'fill'); stage.classList.add('pick');
+  stage.classList.remove('pen', 'erase', 'fill', 'move'); stage.classList.add('pick');
   $('setup').hidden = false; $('play').hidden = true; $('result').hidden = true; $('pop').innerHTML = '';
-  buildWorld(); renderWorld(); renderPicker(); draw();
-  hint(S.mode === 'manual' ? '地図の国をタップしても選べるよ' : '', 3000);
+  z = 1; panx = 0; pany = 0;
+  buildWorld(); renderWorld(); renderPicker(); zoomUI(); draw();
+  hint(S.mode === 'manual' ? '地図の国をタップしても選べるよ（ピンチやホイールで拡大）' : '', 3000);
 }
 
 // ---------- scoring ----------
@@ -727,7 +831,7 @@ new MutationObserver(retheme).observe(document.documentElement, { attributes: tr
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', retheme);
 
 window.claude?.hot?.snapshot?.(() => ({
-  ids: R ? R.ids : null, dims: R ? [R.W, R.H] : null,
+  ids: R ? R.ids : null, dims: R ? [R.W, R.H] : null, zoom: [z, panx, pany],
   strokes: S.screen === 'play' ? S.strokes : [], overrides: S.screen === 'play' ? S.overrides : [],
 }));
 
@@ -744,4 +848,4 @@ const hot = window.claude?.hot;
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
 
 // test hook (only with ?debug in the URL)
-if (location.search.includes('debug')) window.__dbg = { get R() { return R; }, get P() { return P; }, S, geoPath, toClient: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + (x * k + ox) / dpr, r.top + (y * k + oy) / dpr]; } };
+if (location.search.includes('debug')) window.__dbg = { get R() { return R; }, get P() { return P; }, get z() { return z; }, S, geoPath, toClient: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + (x * k + ox) / dpr, r.top + (y * k + oy) / dpr]; } };
