@@ -159,7 +159,31 @@ function buildRound(ids, dims) {
     return { x, y };
   });
   const inner = mesh(topo, { type: 'GeometryCollection', geometries: geoms }, (a, b) => a !== b);
-  return { ids, W, H, proj, union, inner, mask, truth, tc, seeds, key: ids.slice().sort((a, b) => a - b).join(',') };
+  const cmask = closeMask(mask, W, H, 4);
+  return { ids, W, H, proj, union, inner, mask, cmask, truth, tc, seeds, key: ids.slice().sort((a, b) => a - b).join(',') };
+}
+
+// Morphological closing: fills sea gaps narrower than ~2r px (Bosphorus, Dardanelles, ...)
+// so land split only by a hairline strait counts as connected when splitting territories.
+function closeMask(mask, W, H, r) {
+  const pass = (src, horiz, dil) => {
+    const out = new Uint8Array(W * H), len = horiz ? W : H, lines = horiz ? H : W;
+    for (let l = 0; l < lines; l++) {
+      const at = i => horiz ? l * W + i : i * W + l;
+      for (let i = 0; i < len; i++) {
+        let v = dil ? 0 : 1;
+        for (let d = -r; d <= r; d++) {
+          const j = i + d; const s2 = j < 0 || j >= len ? (dil ? 0 : 1) : src[at(j)];
+          if (dil ? s2 : !s2) { v = dil ? 1 : 0; break; }
+        }
+        out[at(i)] = v;
+      }
+    }
+    return out;
+  };
+  const c = pass(pass(pass(pass(mask, true, true), false, true), true, false), false, false);
+  for (let p = 0; p < W * H; p++) c[p] |= mask[p];
+  return c;
 }
 
 function renderRoundBase() {
@@ -184,7 +208,7 @@ function strokeLine(o, pts) { o.beginPath(); o.moveTo(pts[0].x, pts[0].y); for (
 
 const bw = w => Math.max(2.2, w); // lines must be >=2.2 raster px to block 4-way flood fill
 function partition() {
-  const { W, H, mask, seeds } = R, n = W * H;
+  const { W, H, cmask: mask, mask: realMask, seeds } = R, n = W * H;
   if (!bcv.c || bcv.c.width !== W || bcv.c.height !== H) { bcv.c = mkCanvas(W, H); bcv.o = bcv.c.getContext('2d', { willReadFrequently: true }); }
   const o = bcv.o;
   o.clearRect(0, 0, W, H); o.lineCap = 'round'; o.lineJoin = 'round'; o.strokeStyle = '#000';
@@ -229,9 +253,31 @@ function partition() {
   };
   const cl = new Int8Array(nc).fill(-3), seedComp = seeds.map(s => compAt(s.x, s.y));
   seedComp.forEach((c, kk) => { if (c < 0) return; cl[c] = cl[c] === -3 ? kk : (cl[c] === kk ? kk : -2); });
+  // A sizeable piece that the player's lines cut off but that holds no country's dot
+  // (e.g. Northern Ireland, peninsular Malaysia) is "undecided" (-4) until painted.
+  // Small slivers and untouched islands are still given to their nearest neighbour.
+  const csize = new Int32Array(nc), ctouch = new Uint8Array(nc);
+  let land = 0;
+  for (let p = 0; p < n; p++) {
+    if (realMask[p]) land++;
+    const c = comp[p]; if (c < 0) continue;
+    csize[c]++;
+    if (!ctouch[c]) { const x = p % W; if ((x > 0 && bar[p - 1]) || (x < W - 1 && bar[p + 1]) || (p >= W && bar[p - W]) || (p < n - W && bar[p + W])) ctouch[c] = 1; }
+  }
+  const minUndecided = Math.max(80, land * 0.0025);
+  for (let c = 0; c < nc; c++) if (cl[c] === -3 && ctouch[c] && csize[c] >= minUndecided) cl[c] = -4;
+  for (const ov of S.overrides) { const c = compAt(ov.x, ov.y); if (c >= 0) cl[c] = ov.k; }
   const shared = [];
   for (let c = 0; c < nc; c++) if (cl[c] === -2) { const g = []; seedComp.forEach((sc, kk) => { if (sc === c) g.push(kk); }); shared.push(g); }
-  for (const ov of S.overrides) { const c = compAt(ov.x, ov.y); if (c >= 0) cl[c] = ov.k; }
+  // a "?" marker inside each undecided piece
+  const und = new Map();
+  for (let p = 0; p < n; p++) { const c = comp[p]; if (c >= 0 && cl[c] === -4) { let u = und.get(c); if (!u) und.set(c, u = { sx: 0, sy: 0, n: 0, px: [] }); u.sx += p % W; u.sy += (p / W) | 0; u.n++; if (u.n % 7 === 1) u.px.push(p); } }
+  const qmarks = [...und.values()].map(u => {
+    const cx = u.sx / u.n, cy = u.sy / u.n; let best = u.px[0], bd = Infinity;
+    for (const p of u.px) { const d = (p % W - cx) ** 2 + (((p / W) | 0) - cy) ** 2; if (d < bd) { bd = d; best = p; } }
+    return { x: best % W, y: (best / W) | 0 };
+  });
+  const undecided = qmarks.length;
   // labels; then grow into unlabeled land (line pixels, seedless pieces)
   const lab = new Int8Array(n).fill(-1);
   let h = 0, t = 0, pending = 0;
@@ -262,7 +308,8 @@ function partition() {
     }
     for (let p = 0; p < n; p++) if (mask[p] && lab0[p] === -3) lab0[p] = tmp[p] === -3 ? -2 : tmp[p];
   }
-  P = { lab, ext, shared, img: labelImage(lab, false) };
+  for (let p = 0; p < n; p++) if (!realMask[p]) lab[p] = -1; // strait fill is for connectivity only
+  P = { lab, ext, shared, undecided, qmarks, img: labelImage(lab, false) };
 }
 
 function extendEnd(s, end, bar, mask, W, H) {
@@ -298,6 +345,9 @@ function labelImage(lab, wrongOnly) {
       d[i] = 230; d[i + 1] = 20; d[i + 2] = 60; d[i + 3] = st ? 150 : 60;
     } else if (L >= 0) {
       d[i] = rgb[L][0]; d[i + 1] = rgb[L][1]; d[i + 2] = rgb[L][2]; d[i + 3] = 120;
+    } else if (L === -4) {
+      const st = ((x - y) >> 2) & 3;
+      d[i] = 19; d[i + 1] = 36; d[i + 2] = 58; d[i + 3] = st === 0 ? 120 : 12;
     } else {
       const st = ((x + y) >> 3) & 1;
       d[i] = 120; d[i + 1] = 135; d[i + 2] = 150; d[i + 3] = st ? 120 : 45;
@@ -324,7 +374,7 @@ function frame(now) {
   ctx.setTransform(k, 0, 0, k, ox, oy);
   ctx.imageSmoothingEnabled = true;
   const res = S.screen === 'result', view = S.view;
-  if (!res || view !== 'answer') { if (P) ctx.drawImage(P.img, 0, 0); }
+  if (!res || view !== 'answer') { if (P && (res || S.strokes.length || S.overrides.length)) ctx.drawImage(P.img, 0, 0); }
   if (res && view === 'answer') ctx.drawImage(R.truthImg, 0, 0);
   if (res && view === 'compare') ctx.drawImage(R.wrongImg, 0, 0);
   // player's lines
@@ -356,6 +406,16 @@ function frame(now) {
   if (!res) for (const ov of S.overrides) {
     ctx.beginPath(); ctx.arc(ov.x, ov.y, px(5), 0, 7); ctx.fillStyle = COLORS[ov.k]; ctx.fill();
     ctx.lineWidth = px(2); ctx.strokeStyle = pal.pen; ctx.stroke();
+  }
+  // "?" on pieces that still need a country
+  if (!res && P && P.qmarks) {
+    ctx.font = `900 ${px(15)}px "M PLUS Rounded 1c",system-ui,sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const q of P.qmarks) {
+      ctx.beginPath(); ctx.arc(q.x, q.y, px(12), 0, 7); ctx.fillStyle = '#13243a'; ctx.fill();
+      ctx.lineWidth = px(2.5); ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillText('？', q.x, q.y + px(1));
+    }
   }
   // seeds + names
   ctx.font = `800 ${px(14)}px "M PLUS Rounded 1c",system-ui,sans-serif`;
@@ -632,9 +692,12 @@ function update() {
   partition();
   const st = $('status');
   if (!S.strokes.length && !S.overrides.length) { st.className = 'status'; st.textContent = 'まだ線がありません。国と国のあいだに線を引こう！'; }
-  else if (P.shared.length) {
+  else if (P.shared.length || P.undecided) {
     st.className = 'status warn';
-    st.textContent = P.shared.map(g => g.map(kk => C[R.ids[kk]].ja).join('と')).join('、') + ' がまだ分かれていません（灰色のしましま）';
+    const msg = [];
+    if (P.shared.length) msg.push(P.shared.map(g => g.map(kk => C[R.ids[kk]].ja).join('と')).join('、') + ' がまだ分かれていません（灰色のしましま）');
+    if (P.undecided) msg.push(`どの国か決まっていない場所が${P.undecided}か所あります（「？」の場所）。「塗る」で国をえらんでタップしてね`);
+    st.textContent = msg.join('。');
   } else { st.className = 'status ok'; st.textContent = 'ぜんぶの国が分かれたよ！よければ「決定！」'; }
   draw();
 }
