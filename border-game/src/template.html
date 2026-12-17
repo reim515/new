@@ -82,6 +82,7 @@ input[type=search]{-webkit-user-select:text;user-select:text;width:100%;font:inh
 .bar .t{height:14px;border-radius:7px;background:var(--soft);overflow:hidden}
 .bar .t i{display:block;height:100%;border-radius:7px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
 .bar em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
+.badge.hard{background:#13243a;color:#fff}:root[data-theme=dark] .badge.hard{background:#fff;color:#13243a}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .badge.hard{background:#fff;color:#13243a}}
 .best{font-size:13px;color:var(--mute);margin:0}
 .badge{display:inline-block;background:var(--accent2);color:#13243a;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:900;margin-inline-start:6px;vertical-align:middle}
 .pop{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center}
@@ -158,6 +159,14 @@ input[type=search]{-webkit-user-select:text;user-select:text;width:100%;font:inh
     <input type="search" id="search" placeholder="国名でさがす（例：フランス）" autocomplete="off">
     <p class="note" id="listNote"></p>
     <div class="list" id="list"></div>
+   </div>
+   <div>
+    <h3>むずかしさ</h3>
+    <div class="seg wide" id="hardSeg">
+     <button data-v="0" aria-pressed="true">ふつう</button>
+     <button data-v="1" aria-pressed="false">ハード</button>
+    </div>
+    <p class="note" id="hardNote" style="margin-top:6px"></p>
    </div>
    <button class="go" id="start">スタート！</button>
    <ol class="how">

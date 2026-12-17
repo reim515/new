@@ -31,7 +31,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('kokkyo:' + k, JSON.stringify(v)); } catch { } },
 };
 const S = {
-  screen: 'setup', mode: 'random', count: 3, region: 'all', picked: [],
+  screen: 'setup', mode: 'random', count: 3, region: 'all', picked: [], hard: false,
   tool: 'pen', active: 0, strokes: [], overrides: [], hist: [], view: 'compare',
   muted: store.get('muted', false), ...store.get('settings', {}),
 };
@@ -251,7 +251,7 @@ function partition() {
     }
     return -1;
   };
-  const cl = new Int8Array(nc).fill(-3), seedComp = seeds.map(s => compAt(s.x, s.y));
+  const cl = new Int8Array(nc).fill(-3), seedComp = R.hard ? [] : seeds.map(s => compAt(s.x, s.y));
   seedComp.forEach((c, kk) => { if (c < 0) return; cl[c] = cl[c] === -3 ? kk : (cl[c] === kk ? kk : -2); });
   // A sizeable piece that the player's lines cut off but that holds no country's dot
   // (e.g. Northern Ireland, peninsular Malaysia) is "undecided" (-4) until painted.
@@ -265,7 +265,9 @@ function partition() {
     if (!ctouch[c]) { const x = p % W; if ((x > 0 && bar[p - 1]) || (x < W - 1 && bar[p + 1]) || (p >= W && bar[p - W]) || (p < n - W && bar[p + W])) ctouch[c] = 1; }
   }
   const minUndecided = Math.max(80, land * 0.0025);
-  for (let c = 0; c < nc; c++) if (cl[c] === -3 && ctouch[c] && csize[c] >= minUndecided) cl[c] = -4;
+  // hard mode: also the main landmass(es) before any line touches them; small untouched islands
+  // follow whichever country is painted nearest
+  for (let c = 0; c < nc; c++) if (cl[c] === -3 && csize[c] >= minUndecided && (ctouch[c] || (R.hard && csize[c] >= land * 0.15))) cl[c] = -4;
   for (const ov of S.overrides) { const c = compAt(ov.x, ov.y); if (c >= 0) cl[c] = ov.k; }
   const shared = [];
   for (let c = 0; c < nc; c++) if (cl[c] === -2) { const g = []; seedComp.forEach((sc, kk) => { if (sc === c) g.push(kk); }); shared.push(g); }
@@ -404,8 +406,9 @@ function frame(now) {
   }
   // fill markers (overrides)
   if (!res) for (const ov of S.overrides) {
-    ctx.beginPath(); ctx.arc(ov.x, ov.y, px(5), 0, 7); ctx.fillStyle = COLORS[ov.k]; ctx.fill();
+    ctx.beginPath(); ctx.arc(ov.x, ov.y, px(R.hard ? 7 : 5), 0, 7); ctx.fillStyle = COLORS[ov.k]; ctx.fill();
     ctx.lineWidth = px(2); ctx.strokeStyle = pal.pen; ctx.stroke();
+    if (R.hard) nameTag(C[R.ids[ov.k]].ja, ov.x, ov.y - px(10));
   }
   // "?" on pieces that still need a country
   if (!res && P && P.qmarks) {
@@ -417,16 +420,19 @@ function frame(now) {
       ctx.fillStyle = '#fff'; ctx.fillText('？', q.x, q.y + px(1));
     }
   }
-  // seeds + names
-  ctx.font = `800 ${px(14)}px "M PLUS Rounded 1c",system-ui,sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  // seeds + names (hidden while playing hard mode)
+  if (R.hard && !res) return;
   R.seeds.forEach((s, kk) => {
     ctx.beginPath(); ctx.arc(s.x, s.y, px(7), 0, 7); ctx.fillStyle = COLORS[kk]; ctx.fill();
     ctx.lineWidth = px(2.5); ctx.strokeStyle = '#fff'; ctx.stroke();
-    const name = C[R.ids[kk]].ja, ty = s.y - px(10);
-    ctx.lineWidth = px(4); ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(name, s.x, ty);
-    ctx.fillStyle = '#13243a'; ctx.fillText(name, s.x, ty);
+    nameTag(C[R.ids[kk]].ja, s.x, s.y - px(10));
   });
+}
+function nameTag(name, x, y) {
+  ctx.font = `800 ${px(14)}px "M PLUS Rounded 1c",system-ui,sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.lineWidth = px(4); ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(name, x, y);
+  ctx.fillStyle = '#13243a'; ctx.fillText(name, x, y);
 }
 
 // ---------- input ----------
@@ -496,7 +502,9 @@ cv.addEventListener('pointerdown', e => {
   else if (S.tool === 'fill') {
     const x = Math.round(p.x), y = Math.round(p.y);
     if (x < 0 || y < 0 || x >= R.W || y >= R.H || !R.mask[y * R.W + x]) { hint('塗るときは陸地の中をタップしてね'); return; }
-    snapshotHist(); S.overrides.push({ x, y, k: S.active }); update();
+    snapshotHist(); S.overrides.push({ x, y, k: S.active });
+    if (R.hard) { const used = new Set(S.overrides.map(o => o.k)); const nx = R.ids.findIndex((_, kk) => !used.has(kk)); if (nx >= 0) { S.active = nx; setTool('fill'); } }
+    update();
   }
   draw();
 });
@@ -567,7 +575,7 @@ function pickOnWorld(e) {
 let hintT = 0;
 function hint(t, ms = 2600) { $('hint').textContent = t; clearTimeout(hintT); if (ms) hintT = setTimeout(() => { $('hint').textContent = ''; }, ms); }
 function seg(id, val) { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === String(val))); }
-function saveSettings() { store.set('settings', { mode: S.mode, count: S.count, region: S.region, picked: S.picked }); }
+function saveSettings() { store.set('settings', { mode: S.mode, count: S.count, region: S.region, picked: S.picked, hard: S.hard }); }
 function renderStats() {
   $('stats').innerHTML = stats.plays ? `<span>プレイ <b>${stats.plays}</b></span><span>ベスト <b>${stats.best.toFixed(1)}%</b></span><span>平均 <b>${(stats.sum / stats.plays).toFixed(1)}%</b></span>` : '';
   $('mute').textContent = S.muted ? '音 OFF' : '音 ON';
@@ -576,6 +584,8 @@ function renderStats() {
 
 $('countSeg').innerHTML = COUNTS.map(n => `<button data-v="${n}">${n ? n + 'か国' : 'ランダム'}</button>`).join('');
 $('regionSeg').innerHTML = REGIONS.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('');
+const HARD_NOTES = ['地図に国名と点が出ます。線で分けるだけ！', '国名も点も出ません。国境を描いたうえで、どこがどの国かも自分で決めよう'];
+$('hardSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.hard = b.dataset.v === '1'; seg('hardSeg', +S.hard); $('hardNote').textContent = HARD_NOTES[+S.hard]; saveSettings(); });
 $('countSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.count = +b.dataset.v; seg('countSeg', S.count); saveSettings(); });
 $('regionSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.region = b.dataset.v; seg('regionSeg', S.region); saveSettings(); renderWorld(); draw(); });
 $('modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.v); });
@@ -614,7 +624,7 @@ function renderPicker() {
   $('start').textContent = S.mode === 'manual' && S.picked.length < 2 ? '2か国以上えらんでね' : 'スタート！';
 }
 $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) togglePick(+b.dataset.i); });
-$('list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) togglePick(+b.dataset.i); });
+$('list').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('search').value = ''; togglePick(+b.dataset.i); });
 $('search').addEventListener('input', renderPicker);
 
 let lastKey = '';
@@ -646,6 +656,7 @@ function randomCluster(n, region) {
 
 function startRound(ids, dims, restore) {
   R = buildRound(ids, dims);
+  R.hard = restore ? !!restore.hard : S.hard;
   if (restore?.zoom) { [z, panx, pany] = restore.zoom; clampPan(); }
   R.truthImg = labelImage(R.truth, false);
   lastKey = R.key;
@@ -654,11 +665,11 @@ function startRound(ids, dims, restore) {
   stage.classList.remove('pick');
   renderRoundBase();
   $('setup').hidden = true; $('result').hidden = true; $('play').hidden = false;
-  $('playTitle').textContent = `${ids.length}か国の国境を描こう`;
+  $('playTitle').innerHTML = R.hard ? `${ids.length}か国の国境と場所をあてよう<span class="badge hard">ハード</span>` : `${ids.length}か国の国境を描こう`;
   renderLegend(); setTool(S.tool === 'fill' ? 'pen' : S.tool);
   $('pop').innerHTML = '';
   update(); zoomUI();
-  hint('ペンで線を引いて国を分けよう。ピンチやホイールで拡大できるよ', 4000);
+  hint(R.hard ? 'ハード：国名の位置はヒミツ！線で分けたら、国名をえらんで陸地をタップしよう' : 'ペンで線を引いて国を分けよう。ピンチやホイールで拡大できるよ', 4500);
 }
 function newRound() {
   let ids;
@@ -683,7 +694,7 @@ const TOOL_NOTES = {
 function setTool(t) {
   S.tool = t; seg('toolSeg', t);
   stage.classList.remove('pen', 'erase', 'fill', 'move'); stage.classList.add(t);
-  $('toolNote').textContent = TOOL_NOTES[t];
+  $('toolNote').textContent = t === 'fill' && R?.hard ? '国名をえらんで、その国だと思う陸地をタップ。置くと次の国に切りかわります。' : TOOL_NOTES[t];
   for (const b of $('legend').querySelectorAll('button')) b.setAttribute('aria-pressed', String(t === 'fill' && +b.dataset.k === S.active));
 }
 $('toolSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.v); });
@@ -691,14 +702,22 @@ function update() {
   if (!R) return;
   partition();
   const st = $('status');
-  if (!S.strokes.length && !S.overrides.length) { st.className = 'status'; st.textContent = 'まだ線がありません。国と国のあいだに線を引こう！'; }
+  const unused = R.hard ? R.ids.filter((_, kk) => !S.overrides.some(o => o.k === kk)).map(i => C[i].ja) : [];
+  if (!S.strokes.length && !S.overrides.length) { st.className = 'status'; st.textContent = R.hard ? '線を引いて国を分けたら、下の国名をえらんで、その国だと思う陸地をタップしよう！' : 'まだ線がありません。国と国のあいだに線を引こう！'; }
+  else if (R.hard && (P.undecided || unused.length)) {
+    st.className = 'status warn';
+    const msg = [];
+    if (P.undecided) msg.push(`どの国か決まっていない場所が${P.undecided}か所（「？」の場所）`);
+    if (unused.length) msg.push(`まだ置いていない国：${unused.join('、')}`);
+    st.textContent = msg.join('。') + '。国名をえらんで陸地をタップしてね';
+  }
   else if (P.shared.length || P.undecided) {
     st.className = 'status warn';
     const msg = [];
     if (P.shared.length) msg.push(P.shared.map(g => g.map(kk => C[R.ids[kk]].ja).join('と')).join('、') + ' がまだ分かれていません（灰色のしましま）');
     if (P.undecided) msg.push(`どの国か決まっていない場所が${P.undecided}か所あります（「？」の場所）。「塗る」で国をえらんでタップしてね`);
     st.textContent = msg.join('。');
-  } else { st.className = 'status ok'; st.textContent = 'ぜんぶの国が分かれたよ！よければ「決定！」'; }
+  } else { st.className = 'status ok'; st.textContent = R.hard ? 'ぜんぶの国を置いたよ！よければ「決定！」' : 'ぜんぶの国が分かれたよ！よければ「決定！」'; }
   draw();
 }
 $('undo').addEventListener('click', undo);
@@ -748,16 +767,17 @@ function submit() {
   const per = inter.map((v, kk) => uni[kk] ? v / uni[kk] * 100 : 0);
   const score = per.reduce((a, b) => a + b, 0) / K;
   R.wrongImg = labelImage(P.lab, true);
-  const prevBest = bests[R.key] || 0;
-  bests[R.key] = Math.max(prevBest, score); store.set('bests', bests);
+  const bkey = R.key + (R.hard ? ':hard' : '');
+  const prevBest = bests[bkey] || 0;
+  bests[bkey] = Math.max(prevBest, score); store.set('bests', bests);
   const newRecord = score > stats.best && stats.plays > 0;
   stats = { plays: stats.plays + 1, best: Math.max(stats.best, score), sum: stats.sum + score }; store.set('stats', stats);
   S.screen = 'result'; S.view = 'compare'; seg('viewSeg', 'compare'); viewNote();
   anim = { t0: performance.now() };
   $('play').hidden = true; $('result').hidden = false;
   const tier = TIERS.find(t => score >= t.min);
-  $('tier').innerHTML = `${esc(tier.t)}${newRecord ? '<span class="badge">自己ベスト更新！</span>' : ''}<small>${esc(tier.s)}</small>`;
-  $('best').textContent = prevBest ? `この組み合わせの前回までのベスト：${prevBest.toFixed(1)}%` : 'この組み合わせは初挑戦！';
+  $('tier').innerHTML = `${esc(tier.t)}${R.hard ? '<span class="badge hard">ハード</span>' : ''}${newRecord ? '<span class="badge">自己ベスト更新！</span>' : ''}<small>${esc(tier.s)}</small>`;
+  $('best').textContent = prevBest ? `この組み合わせ${R.hard ? '（ハード）' : ''}の前回までのベスト：${prevBest.toFixed(1)}%` : 'この組み合わせは初挑戦！';
   const order = per.map((v, kk) => kk).sort((a, b) => per[b] - per[a]);
   $('bars').innerHTML = order.map(kk => `<div class="bar"><span>${esc(C[ids[kk]].ja)}${per[kk] >= 95 ? ' ◎' : ''}</span><div class="t"><i style="background:${COLORS[kk]}" data-w="${per[kk].toFixed(1)}"></i></div><em>${per[kk].toFixed(0)}%</em></div>`).join('');
   requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of $('bars').querySelectorAll('i')) i.style.width = i.dataset.w + '%'; }));
@@ -894,14 +914,14 @@ new MutationObserver(retheme).observe(document.documentElement, { attributes: tr
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', retheme);
 
 window.claude?.hot?.snapshot?.(() => ({
-  ids: R ? R.ids : null, dims: R ? [R.W, R.H] : null, zoom: [z, panx, pany],
+  ids: R ? R.ids : null, dims: R ? [R.W, R.H] : null, zoom: [z, panx, pany], hard: R ? R.hard : false,
   strokes: S.screen === 'play' ? S.strokes : [], overrides: S.screen === 'play' ? S.overrides : [],
 }));
 
 function start(data) {
   $('loading').remove();
   readPalette(); sizeCanvas(); sizeFx();
-  seg('countSeg', S.count); seg('regionSeg', S.region); setMode(S.mode);
+  seg('countSeg', S.count); seg('regionSeg', S.region); seg('hardSeg', +S.hard); $('hardNote').textContent = HARD_NOTES[+S.hard]; setMode(S.mode);
   renderStats();
   if (data && Array.isArray(data.ids) && data.ids.every(i => C[i])) startRound(data.ids, data.dims, data);
   else toSetup();
