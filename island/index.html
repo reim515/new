@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>漂流島</title>
+<meta name="claude:search" content="無人島に流れ着いた3人のClaudeが、体温・脱水・空腹・病気など現実の物理と生物の法則に従う世界で生き延びようとする様子を観察するサバイバル・シミュレーション。島のアニメーション、各人の心の声とステータス、出来事ログ、文明の年表、分業のグラフを見ながら、火おこしやシェルター作り、ルール作りが自然に生まれるのを眺める。サンドボックス型の人工生命・エージェント観察ゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#0f6e7c,#06262d);--sea2:light-dark(#0b5966,#041b20);--panel:light-dark(#ffffff,#0d3640);--ink:light-dark(#10292e,#e4f1ef);--mute:light-dark(#4f6a6f,#9dbcbc);--line:light-dark(#d7e4e3,#1d4c57);--acc:#ff7a59;--sand:#f2d49b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 14px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px 16px;color:#fff;max-width:1400px;margin:0 auto}
+h1{font:400 clamp(28px,4vw,40px)/1.05 "Dela Gothic One",sans-serif;margin:0;letter-spacing:.02em}
+h1 small{display:block;font:700 14px/1.4 "Zen Kaku Gothic New",sans-serif;opacity:.85;margin-top:4px}
+#clock{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:700;font-size:15px;margin-inline-start:auto}
+#clock span{white-space:nowrap}
+#ctrl{display:flex;flex-wrap:wrap;gap:8px}
+#ctrl button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+#ctrl button.on{background:var(--acc);border-color:var(--acc)}
+.wrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;padding:0 16px 14px;max-width:1400px;margin:0 auto}
+.stage{position:relative;background:var(--sea2);border-radius:16px;overflow:hidden;align-self:start}
+canvas{display:block;width:100%;height:auto;touch-action:manipulation}
+#think{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.55);color:#fff;padding:6px 12px;border-radius:20px;font-size:14px;display:none}
+#tip{position:absolute;pointer-events:none;background:rgba(10,30,36,.92);color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;max-width:260px;display:none;white-space:pre-line}
+#cards{display:grid;gap:10px;align-content:start}
+.card{background:var(--panel);border-radius:14px;padding:12px 14px;border:2px solid transparent}
+.card.sel{border-color:var(--acc)}
+.card .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;display:inline-block}
+.card b.nm{font-size:18px}
+.mb{font-size:13px;color:var(--mute)}
+.doing{margin-inline-start:auto;font-size:13px;font-weight:700;background:var(--line);padding:2px 10px;border-radius:12px}
+.th{margin:6px 0;font-size:14px;color:var(--mute);min-height:1.5em}
+.th::before{content:"「"}.th::after{content:"」"}
+.bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;font-size:13px}
+.bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:2px}
+.bar i{display:block;height:100%;border-radius:4px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chip{font-size:13px;padding:1px 8px;border-radius:10px;background:#ffe1d6;color:#7a2a12}
+.inv{font-size:13px;margin-top:6px;color:var(--mute)}
+details{margin-top:6px;font-size:13px}
+summary{cursor:pointer;color:var(--mute);min-height:28px}
+details ol{margin:4px 0;padding-inline-start:20px}
+.lower{max-width:1400px;margin:0 auto;padding:0 16px 32px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border-radius:10px 10px 0 0;border-bottom:0;background:rgba(255,255,255,.14);color:#fff;border-color:transparent}
+.tabs button.on{background:var(--panel);color:var(--ink)}
+.pane{background:var(--panel);border-radius:0 14px 14px 14px;padding:14px 16px;min-height:220px;max-height:440px;overflow:auto}
+.log div{padding:3px 0;border-bottom:1px solid var(--line);font-size:14px}
+.log .tm{color:var(--mute);font-size:13px;margin-inline-end:6px;white-space:nowrap}
+.log .ms{font-weight:700;color:var(--acc)}
+.log .bad{color:#d33a2c}
+.log .say{font-style:normal}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.tl li b{color:var(--acc)}
+.labor{display:grid;gap:10px}
+.labor .row{display:grid;grid-template-columns:5em minmax(0,1fr);gap:10px;align-items:center}
+.stk{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--line)}
+.stk i{height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-inline-end:4px}
+.how h3{margin:12px 0 4px;font-size:16px}.how p{margin:0 0 6px;max-width:70ch}
+#ov{position:fixed;inset:0;z-index:20;background:rgba(4,28,34,.72);display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}
+#ov .box{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;max-width:560px;width:100%}
+#ov h2{font:400 26px/1.15 "Dela Gothic One",sans-serif;margin:0 0 6px}
+#ov p{margin:0 0 10px;font-size:15px}
+.who{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;margin-bottom:8px}
+.who input,.who select,#ov select,#ov input[type=number]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;padding:0 10px;font-size:16px;width:100%}
+.opt{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:15px}
+.opt input{width:20px;height:20px;margin-top:3px;flex:none}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.go{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700;font-size:17px;width:100%;margin-top:12px}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}#clock{margin-inline-start:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>漂流島<small>3人のClaudeが生き延びる、現実寄りのサバイバル観察</small></h1>
+  <div id="clock"><span id="ckDay">1日目</span><span id="ckTime">08:00</span><span id="ckWx">晴れ 17℃</span><span id="ckWind">風 2m/s</span><span id="ckTide">潮: 中</span></div>
+  <div id="ctrl">
+    <button id="bPlay">一時停止</button>
+    <button id="bS1" class="on">1倍</button><button id="bS3">3倍</button><button id="bS10">10倍</button>
+    <button id="bSet">設定</button>
+  </div>
+</header>
+<div class="wrap">
+  <section class="stage" id="stage">
+    <canvas id="cv" aria-label="島のアニメーション"></canvas>
+    <div id="think"></div>
+    <div id="tip"></div>
+    <div id="ov">
+      <div class="box">
+        <h2>3人が無人島に流れ着いた</h2>
+        <p>持ち物はない。服は濡れていて、喉が渇いている。体温・水分・カロリー・病気は現実の数値に沿って変化する。3人がどう生き延び、何を決めていくのかを見守ろう。</p>
+        <div id="whoRows"></div>
+        <div class="opt"><input type="radio" name="mode" id="mC" value="claude"><label for="mC"><b>Claudeが考える</b><br><span class="note" id="mCnote">確認中…</span></label></div>
+        <div class="opt"><input type="radio" name="mode" id="mS" value="simple"><label for="mS"><b>簡易AI</b><br><span class="note">決まったルールで動く練習用の頭脳。利用枠は使わない</span></label></div>
+        <div class="row2"><label for="tier" class="note">Claudeの賢さ</label><select id="tier" style="width:auto"><option value="quick">軽量（速い・節約）</option><option value="default">標準</option><option value="complex">高性能（遅い）</option></select></div>
+        <div class="row2"><label for="seed" class="note">島の番号</label><input type="number" id="seed" style="width:9em"><button id="bNew">別の島にする</button></div>
+        <button class="go" id="bGo">上陸する</button>
+      </div>
+    </div>
+  </section>
+  <aside id="cards"></aside>
+</div>
+<section class="lower">
+  <div class="tabs" role="tablist">
+    <button class="on" data-p="pLog">出来事</button><button data-p="pTl">文明の年表</button><button data-p="pRec">記録石</button><button data-p="pLab">分業</button><button data-p="pHow">しくみ</button>
+  </div>
+  <div class="pane log" id="pLog"></div>
+  <div class="pane" id="pTl" hidden><ul class="tl" id="tlList"></ul></div>
+  <div class="pane" id="pRec" hidden></div>
+  <div class="pane" id="pLab" hidden><div class="labor" id="labRows"></div><div class="legend" id="labLeg"></div></div>
+  <div class="pane how" id="pHow" hidden>
+    <h3>Claudeは「行動を決めるだけ」</h3>
+    <p>各Claudeは自分の体の感覚・見えている物・聞いた言葉・記憶を受け取り、次の行動を1〜4手先まで決める。結果を決めるのは世界の側のプログラムで、Claudeがズルをすることはできない。</p>
+    <h3>体温（熱収支）</h3>
+    <p>体が作る熱（安静約95W、歩行約280W、重労働約400W、震えで最大260W追加）から、気温との差・風・濡れ具合に応じて逃げる熱を引いて体温を計算する。濡れた服は熱を約3倍速く奪う。焚き火は近くで約190Wの熱をくれる。35℃を下回ると低体温症で健康が削られる。</p>
+    <h3>水分</h3>
+    <p>何もしなくても1時間に約0.1L失い、汗をかくとさらに減る（汗1Lで約670Wh分の熱を捨てる）。小川の生水を飲むと約25%で数時間〜1日半後に胃腸炎になり、下痢でさらに水分を失う。煮沸すれば安全。海水は飲めない。</p>
+    <h3>食べ物</h3>
+    <p>消費カロリーは活動の熱量から計算し、胃の中の食べ物を使い切ると体脂肪を燃やす。食べ物は気温が10℃上がるごとに約2倍速く傷む。生魚・生の貝は食中毒の危険があり、焼けば防げる。毒キノコは焼いても毒のまま。</p>
+    <h3>火</h3>
+    <p>摩擦で火をおこす成功率は、技能・薪の乾き具合（湿り気の2乗で効く）・雨・弓ぎりの有無で決まる。焚き火は1時間に約1.6kgの薪を燃やす。</p>
+    <h3>自然</h3>
+    <p>気温は1日の中で上下し、天気は晴れ・曇り・雨・嵐を行き来する。潮は約12.4時間周期で満ち引きし、磯の貝は干潮のときだけ採れる。魚の数はロジスティック式で回復するので、獲りすぎると減る。</p>
+    <h3>言葉と記録</h3>
+    <p>声が届くのは約300mまで。誰かが場所の名前を口にすると、聞いた人もその場所を知る。記録石に刻んだ言葉は後から来た人も読めるので、ルールや地図を残すことができる。</p>
+  </div>
+</section>
+<script>
+{
+const W=56,H=40;
+const T={DEEP:0,SHAL:1,SAND:2,GRASS:3,FOREST:4,ROCK:5,STREAM:6,SPRING:7,BAMBOO:8};
+const COST=[0,3.2,1,1,1.3,1.6,1.4,1.3,1.5];
+const TCOL=['#1d5f7c','#3aa3ad','#ecd59f','#8cc261','#3f8a45','#9a9488','#5bb8d0','#86d8ea','#6aa84f'];
+const TNAME=['深い海','浅瀬','砂浜','草地','森','岩場','小川','泉','竹林'];
+const DIRS8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const R=Math.random,ri=(a,b)=>a+Math.floor(R()*(b-a+1)),rf=(a,b)=>a+R()*(b-a);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MB={INTJ:'戦略家。計画的で独立心が強く、効率を重視する',INTP:'論理学者。好奇心旺盛で仕組みを考えるのが好き。口数は少なめ',ENTJ:'指揮官。決断が早く、人をまとめて目標に向かわせる',ENTP:'討論者。発想が豊かで新しいやり方を試したがる',INFJ:'提唱者。洞察力があり、みんなの調和と意味を大切にする',INFP:'仲介者。理想主義で優しく、自分の価値観に忠実',ENFJ:'主人公。面倒見がよく、人を励まし導く',ENFP:'運動家。社交的で楽観的、思いつきで動きがち',ISTJ:'管理者。慎重で責任感が強く、決まりと手順を守る',ISFJ:'擁護者。献身的で気配りができ、仲間の世話を焼く',ESTJ:'幹部。現実的で組織的、役割分担をはっきりさせたがる',ESFJ:'領事。協調的で世話好き、みんなの和を気にする',ISTP:'巨匠。手先が器用で冷静、道具づくりが得意',ISFP:'冒険家。感覚が鋭く柔軟、今この瞬間を大事にする',ESTP:'起業家。行動派で大胆、危険も恐れない',ESFP:'エンターテイナー。陽気で人懐っこく、場を明るくする'};
+const COLORS=['#ff7a59','#ffd23f','#c86bfa'];
+const DEF=[{name:'ハル',mbti:'INTJ'},{name:'ソラ',mbti:'ENFP'},{name:'ミオ',mbti:'ISFJ'}];
+const IT={
+ wood:{n:'薪',w:1},stone:{n:'石',w:.6},fiber:{n:'植物繊維',w:.1},leaves:{n:'葉',w:.3},bamboo:{n:'竹',w:1},
+ coconut:{n:'ヤシの実',w:1.2,kcal:350,water:.3,life:960},berry:{n:'ベリー',w:.1,kcal:100,life:72},
+ mushroom:{n:'キノコ',w:.1,kcal:30,life:48,raw:1,cooks:'cmush'},fish:{n:'生魚',w:.5,kcal:280,life:14,raw:1,cooks:'cfish',risk:.08},
+ shellfish:{n:'生の貝',w:.2,kcal:70,life:12,raw:1,cooks:'cshell',risk:.15},
+ cfish:{n:'焼き魚',w:.4,kcal:280,life:40},cshell:{n:'焼き貝',w:.15,kcal:70,life:36},cmush:{n:'焼きキノコ',w:.08,kcal:30,life:60},
+ tool:{n:'石器',w:.5},spear:{n:'槍',w:1},cord:{n:'紐',w:.1},tube:{n:'竹筒(空)',w:.4},rawtube:{n:'竹筒(生水)',w:1.2},safetube:{n:'竹筒(安全な水)',w:1.2},drill:{n:'弓ぎり',w:.8},basket:{n:'籠',w:.6}
+};
+const FOODS=['cfish','cshell','berry','coconut','cmush','fish','shellfish','mushroom'];
+const RC={tool:{need:{stone:2},min:40,p:a=>.45+.5*a.sk.craft,fail:{stone:1}},spear:{need:{wood:1},tools:['tool'],min:50,p:a=>.7+.3*a.sk.craft},cord:{need:{fiber:3},min:25,p:()=>.92},tube:{need:{bamboo:1},tools:['tool'],min:30,p:()=>.88},drill:{need:{wood:2,cord:1},tools:['tool'],min:45,p:a=>.6+.4*a.sk.craft},basket:{need:{fiber:6},min:60,p:a=>.65+.35*a.sk.craft}};
+const PT={spring:'泉',stream:'小川',palm:'ヤシ林',berry:'ベリーの茂み',mush:'キノコの森',shell:'磯',fish:'浅瀬',forest:'森',grass:'草原',rock:'岩場',bamboo:'竹林',beach:'漂着した浜',fire:'焚き火',shelter:'シェルター',record:'記録石',stash:'保管所'};
+const CATS=[['food','食料採集','#7bc96f'],['fish','漁','#3aa3ad'],['mat','木材・素材','#a4733d'],['fire','火の番・料理','#ff7a59'],['build','建築','#ffd23f'],['craft','道具づくり','#c86bfa'],['talk','会話・記録','#ff9ec4'],['water','水','#6fc3ff'],['move','移動・探索','#9aa7ad'],['rest','休息・睡眠','#46606a']];
+let S=null,sample=null,sampleState='wait',cv=$('cv'),ctx=cv.getContext('2d'),ts=12,terr=null,dark=null,sel=null,lastUI=0,bubbles={};
+
+/* ---------- 島の生成 ---------- */
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function lattice(r,cell){const gw=Math.ceil(W/cell)+3,gh=Math.ceil(H/cell)+3,g=Array.from({length:gw*gh},r);return(x,y)=>{const fx=x/cell,fy=y/cell,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty),v=(i,j)=>g[(iy+j)*gw+ix+i];return(v(0,0)*(1-sx)+v(1,0)*sx)*(1-sy)+(v(0,1)*(1-sx)+v(1,1)*sx)*sy}}
+const idx=(x,y)=>y*W+x,inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+function genWorld(seed){
+ for(let tries=0;tries<20;tries++){const w=tryGen(seed+tries*7919);if(w)return w}
+ return tryGen(1);
+}
+function tryGen(seed){
+ const r=rng(seed),n1=lattice(r,9),n2=lattice(r,4.5),n3=lattice(r,2.2),m1=lattice(r,7);
+ const tiles=new Array(W*H),elev=new Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const nx=(x+.5)/W*2-1,ny=(y+.5)/H*2-1,d=Math.hypot(nx,ny),f=n1(x,y)*.5+n2(x,y)*.3+n3(x,y)*.2,e=f*.7+(1-d*1.25)*.9-.25;elev[idx(x,y)]=e;
+  tiles[idx(x,y)]=e<.02?T.DEEP:e<.12?T.SHAL:e<.2?T.SAND:e<.62?(m1(x,y)>.52?T.FOREST:T.GRASS):e<.82?T.FOREST:T.ROCK}
+ // 最大の陸地だけ残す
+ const comp=new Int32Array(W*H).fill(-1);let best=-1,bestN=0,cid=0;
+ for(let i=0;i<W*H;i++){if(tiles[i]<2||comp[i]>=0)continue;let n=0;const q=[i];comp[i]=cid;while(q.length){const c=q.pop();n++;const x=c%W,y=(c/W)|0;for(const[dx,dy]of DIRS8.slice(0,4)){const X=x+dx,Y=y+dy;if(!inb(X,Y))continue;const j=idx(X,Y);if(tiles[j]>=2&&comp[j]<0){comp[j]=cid;q.push(j)}}}if(n>bestN){bestN=n;best=cid}cid++}
+ if(bestN<450)return null;
+ for(let i=0;i<W*H;i++)if(tiles[i]>=2&&comp[i]!==best)tiles[i]=T.SHAL;
+ // 海からの距離
+ const ds=new Int32Array(W*H).fill(-1),q=[];for(let i=0;i<W*H;i++)if(tiles[i]<2){ds[i]=0;q.push(i)}
+ for(let h=0;h<q.length;h++){const c=q[h],x=c%W,y=(c/W)|0;for(const[dx,dy]of DIRS8.slice(0,4)){const X=x+dx,Y=y+dy;if(!inb(X,Y))continue;const j=idx(X,Y);if(ds[j]<0){ds[j]=ds[c]+1;q.push(j)}}}
+ // 泉と小川
+ const land=[];for(let i=0;i<W*H;i++)if(tiles[i]>=2)land.push(i);
+ let cand=land.filter(i=>tiles[i]!==T.ROCK&&ds[i]>=5);if(!cand.length)cand=land.filter(i=>ds[i]>=3);if(!cand.length)return null;
+ cand.sort((a,b)=>ds[b]-ds[a]);const sp=cand[Math.floor(r()*Math.min(cand.length,12))];tiles[sp]=T.SPRING;
+ let c=sp,guard=0;const streamTiles=[];
+ while(guard++<200){const x=c%W,y=(c/W)|0;let nb=[];for(const[dx,dy]of DIRS8.slice(0,4)){const X=x+dx,Y=y+dy;if(inb(X,Y)&&ds[idx(X,Y)]<ds[c])nb.push(idx(X,Y))}if(!nb.length)break;nb.sort((a,b)=>elev[a]-elev[b]);const nx=nb[r()<.7?0:Math.floor(r()*nb.length)];if(tiles[nx]<2)break;tiles[nx]=T.STREAM;streamTiles.push(nx);c=nx}
+ // 竹林
+ const nearStream=land.filter(i=>tiles[i]===T.FOREST&&streamTiles.some(s=>Math.abs(s%W-i%W)+Math.abs((s/W|0)-(i/W|0))<=3));
+ const bc=nearStream.length?nearStream[Math.floor(r()*nearStream.length)]:land.find(i=>tiles[i]===T.FOREST);
+ if(bc!=null){const bx=bc%W,by=(bc/W)|0;for(let y=by-2;y<=by+2;y++)for(let x=bx-2;x<=bx+2;x++)if(inb(x,y)&&tiles[idx(x,y)]===T.FOREST&&r()<.6)tiles[idx(x,y)]=T.BAMBOO;tiles[bc]=T.BAMBOO}
+ // 場所
+ let cx=0,cy=0;for(const i of land){cx+=i%W;cy+=(i/W)|0}cx/=land.length;cy/=land.length;
+ const places=[];let pid=1;
+ const dirLabel=(x,y)=>{const dx=x-cx,dy=y-cy;if(Math.hypot(dx,dy)<4)return'中央';return dirName(dx,dy)};
+ const nearT=(i,t,rad=1)=>{const x=i%W,y=(i/W)|0;for(let Y=y-rad;Y<=y+rad;Y++)for(let X=x-rad;X<=x+rad;X++)if(inb(X,Y)&&tiles[idx(X,Y)]===t)return true;return false};
+ const add=(type,i,extra={})=>{const x=i%W,y=(i/W)|0;let nm=PT[type];if(!['spring','bamboo','beach'].includes(type))nm+='('+dirLabel(x,y)+')';while(places.some(p=>p.name===nm))nm+='\u2032';const p={id:'P'+pid++,type,name:nm,x,y,...extra};places.push(p);return p};
+ const pick=(list,n,type,extra)=>{const out=[];const sh=list.slice().sort(()=>r()-.5);for(const i of sh){if(out.length>=n)break;const x=i%W,y=(i/W)|0;if(places.some(p=>Math.hypot(p.x-x,p.y-y)<6))continue;out.push(add(type,i,typeof extra==='function'?extra(out.length):extra))}return out};
+ add('spring',sp);
+ if(streamTiles.length>2){add('stream',streamTiles[Math.floor(streamTiles.length*.45)]);add('stream',streamTiles[streamTiles.length-1])}
+ if(bc!=null)add('bamboo',bc,{stock:30,max:30,reg:1});
+ const beachStart=land.filter(i=>tiles[i]===T.SAND&&nearT(i,T.SHAL)&&ds[i]<=2);
+ const st=beachStart[Math.floor(r()*beachStart.length)];const start=add('beach',st);
+ pick(land.filter(i=>tiles[i]===T.SAND&&nearT(i,T.GRASS)),3,'palm',{stock:12,max:14,reg:.6});
+ pick(land.filter(i=>tiles[i]===T.GRASS&&nearT(i,T.FOREST)),3,'berry',{stock:20,max:24,reg:4});
+ pick(land.filter(i=>tiles[i]===T.FOREST&&ds[i]>=3),2,'mush',k=>({stock:10,max:12,reg:2,tox:k?.55:.05}));
+ pick(land.filter(i=>tiles[i]===T.SAND&&nearT(i,T.SHAL)),2,'shell',{stock:26,max:30,reg:3});
+ pick(Array.from({length:W*H},(_,i)=>i).filter(i=>tiles[i]===T.SHAL&&nearT(i,T.SAND)),3,'fish',{stock:36,max:40});
+ pick(land.filter(i=>tiles[i]===T.FOREST),2,'forest',{stock:120,max:120,reg:12});
+ pick(land.filter(i=>tiles[i]===T.GRASS),2,'grass',{stock:80,max:80,reg:15});
+ const rk=land.filter(i=>tiles[i]===T.ROCK);pick(rk.length?rk:land.filter(i=>tiles[i]===T.SAND),1,'rock',{stock:999,max:999});
+ return{seed,tiles,places,pid,start:start.id,cx,cy};
+}
+function dirName(dx,dy){const a=(Math.atan2(dy,dx)*180/Math.PI+360)%360;return['東','南東','南','南西','西','北西','北','北東'][Math.round(a/45)%8]}
+
+/* ---------- 新しいゲーム ---------- */
+function newGame(seed,who){
+ const w=genWorld(seed);
+ S={v:1,seed,tiles:w.tiles,places:w.places,pid:w.pid,t:8*60,wx:{st:'clear',temp:16,wind:2,rain:0},wetW:.3,tide:0,agents:[],log:[],ms:{},msl:[],mode:'simple',tier:'quick',speed:1,running:false,started:false,claudeOff:0};
+ const st=S.places.find(p=>p.id===w.start);
+ const spots=[];for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const x=st.x+dx,y=st.y+dy;if(inb(x,y)&&S.tiles[idx(x,y)]>=2&&S.tiles[idx(x,y)]!==T.SPRING)spots.push([x,y])}
+ spots.sort(()=>R()-.5);
+ who.forEach((p,i)=>{const[x,y]=spots[i%spots.length]||[st.x,st.y];S.agents.push({id:i,name:p.name,mbti:p.mbti,color:COLORS[i],x,y,core:36.6,wet:.65,def:1.1,stomach:650,fat:60000,fatigue:38,health:96,mood:45,boost:0,ill:[],injury:0,inv:{},sk:{fire:0,fish:0,craft:0,forage:0,build:0},known:[st.id],read:{},memo:[],heard:[],hist:[],plan:[],step:null,thinking:false,thought:'ここは…どこだ？',src:'',lastPlan:[],sleeping:false,lastSocial:S.t,lastMeal:S.t-600,emerg:{},pend:false,fails:0,work:{},dead:false,cause:'',rel:{}})});
+ S.agents.forEach(a=>S.agents.forEach(b=>{if(a!==b)a.rel[b.id]=.5}));
+ for(const a of S.agents)see(a);
+ addLog(null,'3人は'+st.name+'に打ち上げられた。持ち物は何もない。','ms');
+ buildTerrain();
+}
+
+/* ---------- 便利関数 ---------- */
+const hour=()=>(S.t%1440)/60,day=()=>Math.floor(S.t/1440)+1;
+const tstr=t=>{const m=t%1440;return Math.floor(t/1440)+1+'日目 '+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const tileAt=(x,y)=>S.tiles[idx(clamp(Math.round(x),0,W-1),clamp(Math.round(y),0,H-1))];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const place=id=>S.places.find(p=>p.id===id);
+const q=(a,k)=>a.inv[k]?a.inv[k].q:0;
+const sunL=()=>{const h=hour(),s=Math.sin(2*Math.PI*(h-6)/24);return clamp((s+.12)/.32,0,1)};
+function addItem(a,k,n,props={}){if(n<=0)return;const c=a.inv[k]||(a.inv[k]={q:0,fr:1,tox:0,m:0});const tot=c.q+n;c.fr=(c.fr*c.q+(props.fr??1)*n)/tot;c.tox=(c.tox*c.q+(props.tox??0)*n)/tot;c.m=(c.m*c.q+(props.m??0)*n)/tot;c.q=tot}
+function takeItem(a,k,n){const c=a.inv[k];if(!c)return 0;const t=Math.min(c.q,n);c.q-=t;if(c.q<=0)delete a.inv[k];return t}
+const weight=a=>Object.entries(a.inv).reduce((s,[k,v])=>s+IT[k].w*v.q,0);
+const cap=a=>15+(q(a,'basket')?8:0);
+const fits=(a,k,n)=>Math.max(0,Math.min(n,Math.floor((cap(a)-weight(a))/IT[k].w+1e-9)));
+const sick=a=>a.ill.some(i=>i.on<=S.t&&i.end>S.t);
+const eff=a=>clamp(1-Math.max(0,a.fatigue-70)/60-(a.injury>S.t?.3:0)-(sick(a)?.25:0)-(a.fat<55000&&a.stomach<=0?.15:0),.3,1);
+const skUp=(a,k)=>{a.sk[k]+=(1-a.sk[k])*.08};
+function nearPlaces(a,types,r=2.3){return S.places.filter(p=>types.includes(p.type)&&dist(a,p)<=r).sort((p,b)=>dist(a,p)-dist(a,b))}
+function tileNear(a,t,r=1.5){for(let y=Math.floor(a.y-r);y<=Math.ceil(a.y+r);y++)for(let x=Math.floor(a.x-r);x<=Math.ceil(a.x+r);x++)if(inb(x,y)&&S.tiles[idx(x,y)]===t&&Math.hypot(x-a.x,y-a.y)<=r)return true;return false}
+const fires=()=>S.places.filter(p=>p.type==='fire');
+const fireNear=(a,r=1.6)=>fires().find(f=>f.fuel>0&&dist(a,f)<=r);
+const shelterNear=a=>S.places.some(p=>p.type==='shelter'&&p.done&&dist(a,p)<=1.3);
+function newPlace(type,x,y,extra){let n=S.places.filter(p=>p.type===type).length,nm=PT[type]+(n?n+1:'');const p={id:'P'+S.pid++,type,name:nm,x:Math.round(x),y:Math.round(y),...extra};S.places.push(p);for(const a of S.agents)if(!a.dead&&dist(a,p)<6&&!a.known.includes(p.id))a.known.push(p.id);return p}
+function addLog(a,text,kind='act'){S.log.push({t:S.t,who:a?a.id:-1,text,kind});if(S.log.length>400)S.log.splice(0,S.log.length-400);logDirty=true}
+function milestone(key,text){if(S.ms[key])return;S.ms[key]=1;S.msl.push({t:S.t,text});addLog(null,text,'ms');tlDirty=true}
+let logDirty=true,tlDirty=true;
+
+/* ---------- 世界の時間 ---------- */
+function worldTick(){
+ S.t++;const w=S.wx,h=hour();
+ if(S.t%60===0){const r=R(),st=w.st;
+  if(st==='clear'&&r<.1)w.st='cloudy';else if(st==='cloudy'){if(r<.18)w.st='clear';else if(r<.32)w.st='rain'}else if(st==='rain'){if(r<.25)w.st='cloudy';else if(r<.29)w.st='storm'}else if(st==='storm'&&r<.35)w.st='rain';
+  if(w.st!==st){const nm={clear:'晴れてきた',cloudy:'雲が出てきた',rain:'雨が降り出した',storm:'嵐になった。強い風と雨'}[w.st];addLog(null,nm,'sys')}
+  regrow();
+ }
+ const amp=w.st==='clear'?6:4,off={clear:0,cloudy:-1,rain:-3,storm:-5}[w.st];
+ const target=17+amp*Math.sin(2*Math.PI*(h-8)/24)+off;w.temp+=(target-w.temp)*.03;
+ const wt={clear:2,cloudy:3,rain:5,storm:12}[w.st];w.wind+=(wt+Math.sin(S.t/37)*1.2-w.wind)*.02;
+ w.rain={clear:0,cloudy:0,rain:.5,storm:1}[w.st];
+ if(w.rain)S.wetW=Math.min(1,S.wetW+w.rain*.004);else S.wetW=Math.max(0,S.wetW-.0006*(1+Math.max(0,w.temp-15)/10)*(sunL()>.5?1.5:.4));
+ S.tide=Math.sin(2*Math.PI*S.t/745);
+ for(const f of fires())if(f.fuel>0){const sh=S.places.some(p=>p.type==='shelter'&&p.done&&dist(p,f)<=1.3);f.fuel-=(1.6+(w.rain&&!sh?w.rain*1.4:0))/60;if(w.rain>=1&&!sh&&f.fuel<.8&&R()<.01)f.fuel=0;if(f.fuel<=0){f.fuel=0;addLog(null,f.name+'の火が消えた','bad')}}
+ if(S.t%1440===0){const alive=S.agents.filter(a=>!a.dead).length;const d=day()-1;if(alive)for(const n of[3,7,14,30])if(d===n)milestone('day'+n,n+'日間を生き延びた（生存'+alive+'人）')}
+}
+function regrow(){for(const p of S.places){if(p.max==null)continue;if(p.type==='fish')p.stock+=.4*p.stock*(1-p.stock/p.max)/24+.02;else p.stock=Math.min(p.max,p.stock+(p.reg||0)/24);p.stock=Math.min(p.max,p.stock)}}
+
+/* ---------- からだ ---------- */
+function huddle(a){return S.agents.some(b=>b!==a&&!b.dead&&dist(a,b)<=1.2&&(b.sleeping||(b.step&&b.step.cls==='rest')))}
+function fireHeat(a){let h=0;for(const f of fires()){if(f.fuel<=0)continue;const d=dist(a,f),k=Math.min(1,f.fuel/1.2);if(d<=1.3)h+=190*k;else if(d<=2.6)h+=75*k}return Math.min(260,h)}
+function phys(a){
+ const s=a.step,cls=a.sleeping?'sleep':(s?s.cls:'rest'),w=S.wx,tile=tileAt(a.x,a.y),sh=shelterNear(a),fh=fireHeat(a),ill=sick(a);
+ const MET={sleep:75,rest:95,light:150,walk:280,work:400}[cls]||95;
+ let shiver=0;if(a.core<36.6)shiver=Math.min(260,(36.6-a.core)*320)*(a.fat>0?1:.3);
+ const heat=MET+shiver,kcal=heat*60/4184;
+ if(a.stomach>=kcal)a.stomach-=kcal;else{a.fat-=kcal-a.stomach;a.stomach=0}
+ const still=a.sleeping||cls==='rest',hud=still&&huddle(a);
+ let k=5.5;if(a.sleeping)k*=.8;if(sh)k*=.75;if(hud)k*=.8;if(a.core>37.2)k*=1.35;
+ const canopy=tile===T.FOREST||tile===T.BAMBOO;
+ const windE=w.wind*(sh?.2:1)*(canopy?.5:1);
+ const tsk=a.core-3-2*clamp((36.9-a.core)/.6,0,1);
+ const loss=k*(1+.08*windE)*(1+1.2*a.wet)*(tsk-w.temp);
+ const sweat=a.core>37.1?Math.min(550,(a.core-37.1)*900):0;
+ const net=heat+fh-loss-sweat-12;
+ a.core+=net*60/245000;a.core=clamp(a.core,25,43);
+ a.def+=.1/60+sweat*60/2.4e6+(a.ill.some(i=>i.type==='gastro'&&i.on<=S.t&&i.end>S.t)?.12/60:0);
+ if(w.rain&&!sh)a.wet=Math.min(1,a.wet+w.rain*.03*(canopy?.5:1));
+ else if(tile===T.SHAL)a.wet=Math.min(1,a.wet+.05);
+ else a.wet=Math.max(0,a.wet-(.002*(1+Math.max(0,w.temp-10)/10)*(1+windE*.1)+(fh>0?.006:0)));
+ if(a.sleeping){const qv=clamp(1-(a.core<36.3?.4:0)-a.wet*.4-(sh?0:.15)-(a.stomach<200?.15:0),.25,1);a.fatigue=Math.max(0,a.fatigue-12*qv/60)}
+ else a.fatigue=clamp(a.fatigue+({rest:-1.5,light:4,walk:6,work:9}[cls]??3)/60,0,100);
+ let dh=0;
+ if(a.core<35)dh-=3*(35-a.core+1);if(a.core<32)dh-=15;if(a.core>39.5)dh-=5*(a.core-39.5+1);
+ if(a.def>3.5)dh-=2*(a.def-3.5+1);if(a.def>7)dh-=20;
+ if(a.fat<5000)dh-=1;if(a.fat<0)dh-=10;
+ for(const i of a.ill)if(i.on<=S.t&&i.end>S.t)dh-=i.type==='poison'?8:.5;
+ if(!dh&&a.core>35.8&&a.def<2)dh=a.sleeping?.6:.3;
+ a.health=clamp(a.health+dh/60,0,100);
+ let m=62;m-=a.stomach<300?15:a.stomach<800?6:0;m-=a.def>1.5?15:a.def>.6?5:0;m-=a.core<35.8?20:a.core<36.3?8:0;m-=a.wet*10;m-=a.fatigue>80?12:a.fatigue>60?5:0;m-=ill?15:0;m-=a.health<50?15:0;m+=fh>0?10:0;m+=sh?6:0;m+=S.t-a.lastSocial<180?10:S.t-a.lastSocial>720?-10:0;m+=a.boost;
+ a.mood+=(clamp(m,0,100)-a.mood)*.01;a.boost*=.995;
+ for(const[k2,c]of Object.entries(a.inv)){const life=IT[k2].life;if(life)c.fr=Math.max(0,c.fr-Math.pow(2,(w.temp-20)/10)/(life*60));if(k2==='wood'){if(w.rain&&!sh)c.m=Math.min(.95,c.m+.002);else c.m=Math.max(.05,c.m-(fh>0?.004:.0006))}}
+ for(const i of a.ill)if(i.on<=S.t&&!i.told){i.told=1;addLog(a,a.name+(i.type==='poison'?'が激しく吐き始めた。何かに当たったようだ':'がお腹を壊した。下痢と微熱がある'),'bad');a.plan=[];a.hist.push({t:S.t,act:'体調',ok:false,msg:i.type==='poison'?'急に激しい吐き気と腹痛（何かの毒かもしれない）':'下痢と微熱が始まった（何か悪い物を口にしたかもしれない）'})}
+ a.ill=a.ill.filter(i=>i.end>S.t);
+ if(a.health<=0&&!a.dead){a.dead=true;a.step=null;a.plan=[];a.sleeping=false;a.cause=a.core<33?'低体温症':a.def>6?'脱水':a.fat<0?'飢え':'衰弱';addLog(a,a.name+'が息を引き取った（'+a.cause+'）','bad');milestone('death','初めての死者：'+a.name+'（'+a.cause+'）');for(const b of S.agents)if(!b.dead&&b!==a){b.boost-=30;b.heard.push({t:S.t,from:'（あなたの気づき）',text:a.name+'が亡くなった'})}}
+}
+function infect(a,type,p){if(R()>=p||a.ill.some(i=>i.type===type))return;const on=type==='poison'?S.t+ri(30,120):S.t+ri(6*60,30*60);a.ill.push({type,on,end:on+(type==='poison'?240:ri(24*60,60*60))})}
+
+/* ---------- 視界と記憶 ---------- */
+function vision(a){return 2.5+4.5*sunL()+(fires().some(f=>f.fuel>0&&dist(a,f)<3)?2:0)}
+function see(a){const r=vision(a);for(const p of S.places)if(dist(a,p)<=r){if(!a.known.includes(p.id))a.known.push(p.id);if(p.type==='record')a.read[p.id]=p.texts.length}}
+function learnFromText(a,text){for(const p of S.places)if(text.includes(p.id)||text.includes(p.name)){if(!a.known.includes(p.id))a.known.push(p.id)}}
+function speak(a,text){text=String(text).slice(0,120);if(!text)return;bubbles[a.id]={text,until:performance.now()+6500};addLog(a,a.name+'「'+text+'」','say');a.lastSocial=S.t;
+ for(const b of S.agents){if(b===a||b.dead||b.sleeping||dist(a,b)>6)continue;b.heard.push({t:S.t,from:a.name,text});if(b.heard.length>12)b.heard.shift();b.lastSocial=S.t;b.rel[a.id]=clamp((b.rel[a.id]??.5)+.02,0,1);learnFromText(b,text);if(text.includes(b.name)&&!b.thinking)b.pend=true;addWork(a,'talk',0)}}
+function addWork(a,cat,n){a.work[cat]=(a.work[cat]||0)+n}
+
+/* ---------- 移動 ---------- */
+function findPath(sx,sy,tx,ty){
+ const N=W*H,d=new Float64Array(N).fill(Infinity),p=new Int32Array(N).fill(-1),h=[];
+ const push=(n,c)=>{h.push([c,n]);let i=h.length-1;while(i>0){const j=(i-1)>>1;if(h[j][0]<=h[i][0])break;[h[i],h[j]]=[h[j],h[i]];i=j}};
+ const pop=()=>{const top=h[0],last=h.pop();if(h.length){h[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<h.length&&h[l][0]<h[m][0])m=l;if(r<h.length&&h[r][0]<h[m][0])m=r;if(m===i)break;[h[i],h[m]]=[h[m],h[i]];i=m}}return top};
+ const s=idx(sx,sy),g=idx(tx,ty);if(!COST[S.tiles[g]])return null;d[s]=0;push(s,0);
+ while(h.length){const[c,n]=pop();if(n===g)break;if(c>d[n])continue;const x=n%W,y=(n/W)|0;for(const[dx,dy]of DIRS8){const X=x+dx,Y=y+dy;if(!inb(X,Y))continue;const m=idx(X,Y),tc=COST[S.tiles[m]];if(!tc)continue;const nc=c+tc*(dx&&dy?1.414:1);if(nc<d[m]){d[m]=nc;p[m]=n;push(m,nc)}}}
+ if(!isFinite(d[g]))return null;const out=[];for(let n=g;n!==s;n=p[n])out.push(n);return out.reverse();
+}
+function standTile(p){const t0=S.tiles[idx(p.x,p.y)];if(t0>=2&&t0!==T.SPRING&&t0!==T.STREAM)return[p.x,p.y];let best=null,bd=9;for(let y=p.y-2;y<=p.y+2;y++)for(let x=p.x-2;x<=p.x+2;x++){const tt=inb(x,y)?S.tiles[idx(x,y)]:0;if(tt<2||tt===T.SPRING||tt===T.STREAM)continue;const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;best=[x,y]}}return best||[p.x,p.y]}
+const EXP={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0],'北':[0,-1],'南':[0,1],'東':[1,0],'西':[-1,0]};
+function resolveTarget(a,str){
+ str=String(str??'').trim();if(!str)return null;
+ const m=str.match(/explore[_ ]?(north|south|east|west)/i)||str.match(/^(北|南|東|西)/);
+ if(m){const v=EXP[m[1].toLowerCase()]||EXP[m[1]];const c=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(S.tiles[idx(x,y)]<2)continue;const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy);if(d<6||d>16)continue;if((dx*v[0]+dy*v[1])/d<.6)continue;c.push([x,y])}if(!c.length)return{err:'その方向にはもう陸がない（海が広がっている）'};const t=c[Math.floor(R()*c.length)];return{x:t[0],y:t[1],label:dirLabelJ(v)+'の方角'}}
+ const ag=S.agents.find(b=>b!==a&&!b.dead&&str.includes(b.name));if(ag)return{x:Math.round(ag.x),y:Math.round(ag.y),label:ag.name+'のところ',agent:ag.id};
+ const id=(str.match(/P\d+/)||[])[0];let p=id&&place(id);
+ if(!p)p=S.places.filter(x=>a.known.includes(x.id)).find(x=>x.name===str||str.includes(x.name)||x.name.includes(str));
+ if(!p)return{err:'「'+str+'」という場所を知らない'};
+ if(!a.known.includes(p.id))return{err:p.name+'の場所をまだ知らない'};
+ const[x,y]=standTile(p);return{x,y,label:p.name,place:p.id};
+}
+const dirLabelJ=v=>v[1]<0?'北':v[1]>0?'南':v[0]>0?'東':'西';
+function moveTick(a,s){
+ if(s.agent!=null&&s.pi===0&&s.repath!==S.t){}
+ const tile=tileAt(a.x,a.y);let budget=eff(a)/(0.75*(COST[tile]||1))*(weight(a)>cap(a)*.8?.8:1);
+ while(budget>0&&s.pi<s.path.length){const n=s.path[s.pi],tx=n%W,ty=(n/W)|0,dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<=budget){a.x=tx;a.y=ty;budget-=d;s.pi++}else{a.x+=dx/d*budget;a.y+=dy/d*budget;budget=0}}
+ return s.pi>=s.path.length;
+}
+
+/* ---------- 行動 ---------- */
+function resolveItem(a,str,pool){
+ str=String(str??'').trim();const keys=pool||Object.keys(IT);if(!str)return null;
+ if(IT[str]&&keys.includes(str))return str;
+ const exact=keys.find(k=>IT[k].n===str);if(exact)return exact;
+ const owned=keys.filter(k=>q(a,k)&&(IT[k].n.includes(str)||str.includes(IT[k].n)));
+ if(str.includes('魚'))return q(a,'cfish')?'cfish':'fish';if(str.includes('貝'))return q(a,'cshell')?'cshell':'shellfish';if(str.includes('キノコ'))return q(a,'cmush')?'cmush':'mushroom';
+ if(str.includes('竹筒')||str.includes('水'))return q(a,'safetube')?'safetube':q(a,'rawtube')?'rawtube':'tube';
+ if(owned.length)return owned[0];
+ return keys.find(k=>IT[k].n.includes(str)||str.includes(IT[k].n))||null;
+}
+function waterNear(a){if(tileNear(a,T.SPRING,1.6))return'clean';if(tileNear(a,T.STREAM,1.6))return'raw';return null}
+const A={
+ drink:{cls:'light',cat:'water',dur:()=>8,check(a,s){const it=s.item?resolveItem(a,s.item,['safetube','rawtube','coconut']):null;if(it){if(!q(a,it))return IT[it].n+'を持っていない';if(it==='coconut'&&!q(a,'tool')&&!q(a,'stone'))return'ヤシの実を割る石か石器がない';s._it=it;return''}const w=waterNear(a);if(w){s._w=w;return''}for(const k of['safetube','rawtube'])if(q(a,k)){s._it=k;return''}if(tileNear(a,T.SHAL,1.6)||tileNear(a,T.DEEP,1.6))return'近くには海水しかない。海水を飲むと塩分で余計に脱水が進む';return'近くに飲める水がない'},
+  done(a,s){if(s._it){const k=s._it;takeItem(a,k,1);if(k==='coconut'){a.def=Math.max(0,a.def-.3);a.stomach+=350;a.lastMeal=S.t;return{msg:'ヤシの実を割って果汁を飲み、果肉を食べた（約0.3L・350kcal）'}}a.def=Math.max(0,a.def-.8);addItem(a,'tube',1);if(k==='rawtube'){infect(a,'gastro',.25);return{msg:'竹筒の生水を0.8L飲んだ'}}return{msg:'竹筒の安全な水を0.8L飲んだ'}}
+   const amt=Math.min(a.def,1);a.def-=amt;infect(a,'gastro',s._w==='clean'?.02:.25);return{msg:(s._w==='clean'?'泉の澄んだ水':'小川の水')+'を'+amt.toFixed(1)+'L飲んだ'}}},
+ eat:{cls:'light',cat:'food',dur:()=>12,check(a,s){let it=s.item?resolveItem(a,s.item,FOODS):null;if(!it||!q(a,it))it=FOODS.find(k=>q(a,k)&&(k!=='coconut'||q(a,'tool')||q(a,'stone')));if(!it||!q(a,it))return'食べ物を持っていない';if(it==='coconut'&&!q(a,'tool')&&!q(a,'stone'))return'ヤシの実を割る石か石器がない';s._it=it;return''},
+  done(a,s){const k=s._it,c=a.inv[k],I=IT[k];if(!c)return{ok:false,msg:'食べ物がなくなっていた'};let n=s.q?Math.min(+s.q||1,c.q):clamp(Math.ceil((1800-a.stomach)/I.kcal),1,c.q);const fr=c.fr,tox=c.tox;takeItem(a,k,n);
+   a.stomach+=I.kcal*n*(fr<.25?.8:1);if(I.water)a.def=Math.max(0,a.def-I.water*n);a.lastMeal=S.t;let note='';
+   if(fr<.25){infect(a,'gastro',.35);note='（少し傷んでいた）'}if(I.risk)infect(a,'gastro',1-Math.pow(1-I.risk,n));if(tox)infect(a,'poison',1-Math.pow(1-tox,n));
+   if(['cfish','cshell','cmush'].includes(k))milestone('cooked','初めての料理：'+a.name+'が'+I.n+'を食べた');
+   return{msg:I.n+'を'+n+'個食べた（約'+Math.round(I.kcal*n)+'kcal）'+note}}},
+ forage:{cls:'walk',cat:'food',dur:()=>60,check(a,s){let ps=nearPlaces(a,['palm','berry','mush','shell']);if(s.target){const p=ps.find(p=>String(s.target).includes(p.id)||String(s.target).includes(p.name));if(p)ps=[p]}const p=ps[0];if(!p)return'ここには採れる食料がない（ヤシ林・ベリーの茂み・キノコの森・磯の近くへ）';if(p.stock<1)return p.name+'はもう採り尽くされている';if(p.type==='shell'&&S.tide>-.25)return'潮が満ちていて磯に入れない（干潮を待つ必要がある）';s._p=p.id;return''},
+  done(a,s){const p=place(s._p),e=eff(a);let k,n;
+   if(p.type==='palm'){k='coconut';n=Math.round((1.5+2*a.sk.forage)*e);if(R()<.04){a.health-=12;a.injury=S.t+1440;addLog(a,a.name+'がヤシの木から落ちてけがをした','bad')}}
+   else if(p.type==='berry'){k='berry';n=Math.round((5+4*a.sk.forage)*e)}
+   else if(p.type==='mush'){k='mushroom';n=Math.round((4+3*a.sk.forage)*e)}
+   else{if(S.tide>-.1)return{ok:false,msg:'作業中に潮が満ちてきて、ほとんど採れなかった'};k='shellfish';n=Math.round((5+4*a.sk.forage)*e)}
+   n=Math.min(n,Math.floor(p.stock));if(n<=0)return{ok:false,msg:p.name+'はほとんど採り尽くされていた'};n=fits(a,k,n);if(n<=0)return{ok:false,msg:'荷物が重すぎてこれ以上持てない'};p.stock-=n;addItem(a,k,n,{tox:p.tox||0});skUp(a,'forage');return{msg:p.name+'で'+IT[k].n+'を'+n+'個採った'}}},
+ gather:{cls:'work',cat:'mat',dur:()=>45,check(a,s){const k=resolveItem(a,s.item||'薪',['wood','stone','fiber','leaves','bamboo']);if(!k)return'「'+s.item+'」は集められない（薪・石・植物繊維・葉・竹）';s._k=k;
+   const ok={wood:()=>nearPlaces(a,['forest']).length||tileNear(a,T.FOREST,1.5)||tileNear(a,T.BAMBOO,1.5),stone:()=>nearPlaces(a,['rock','shell']).length||tileNear(a,T.ROCK,1.5),fiber:()=>nearPlaces(a,['grass']).length||tileNear(a,T.GRASS,1),leaves:()=>nearPlaces(a,['palm']).length||tileNear(a,T.FOREST,1.5),bamboo:()=>tileNear(a,T.BAMBOO,1.5)}[k]();
+   if(!ok)return{wood:'近くに森がない',stone:'近くに石のある岩場や磯がない',fiber:'近くに草地がない',leaves:'近くにヤシ林や森がない',bamboo:'近くに竹林がない'}[k];if(k==='bamboo'&&!q(a,'tool'))return'竹は硬く、石器がないと切れない';return''},
+  done(a,s){const k=s._k,e=eff(a);let n={wood:ri(4,6),stone:ri(3,4),fiber:Math.round(5+3*a.sk.forage),leaves:ri(5,7),bamboo:2}[k];n=Math.max(1,Math.round(n*e));n=fits(a,k,n);if(n<=0)return{ok:false,msg:'荷物が重すぎてこれ以上持てない'};
+   if(k==='bamboo'){const p=nearPlaces(a,['bamboo'],3)[0];if(p){n=Math.min(n,Math.floor(p.stock));p.stock-=n}if(n<=0)return{ok:false,msg:'切れる竹が残っていない'}}
+   if(k==='wood'){const p=nearPlaces(a,['forest'],3)[0];if(p){n=Math.min(n,Math.floor(p.stock));p.stock-=n}}
+   addItem(a,k,n,{m:k==='wood'?clamp(.12+S.wetW*.7,.05,.95):0});if(k==='fiber')skUp(a,'forage');return{msg:IT[k].n+'を'+n+(k==='wood'?'kg':'個')+'集めた'+(k==='wood'?'（湿り気'+Math.round(a.inv.wood.m*100)+'%）':'')}}},
+ fish:{cls:'work',cat:'fish',dur:()=>60,check(a,s){const p=nearPlaces(a,['fish'],2.8)[0];if(!p&&!tileNear(a,T.SHAL,1.5))return'近くに浅瀬がない';s._p=p?p.id:null;return''},
+  done(a,s){const p=s._p?place(s._p):null,sf=p?p.stock/p.max:.25,lam=((q(a,'spear')?1.1:.25)+a.sk.fish*.9)*sf*eff(a);let n=0,L=Math.exp(-lam),pr=1;do{n++;pr*=R()}while(pr>L);n--;n=Math.min(n,fits(a,'fish',n));if(p)p.stock=Math.max(0,p.stock-n);a.wet=Math.min(1,a.wet+.5);skUp(a,'fish');if(n>0){addItem(a,'fish',n);milestone('fish','初めての漁の成果：'+a.name+'が魚を獲った');return{msg:'魚を'+n+'匹獲った（足が濡れた）'}}return{ok:true,msg:'1時間粘ったが魚は獲れなかった'+(q(a,'spear')?'':'（素手では難しい）')}}},
+ craft:{cls:'light',cat:'craft',dur:(a,s)=>RC[s._k].min,check(a,s){const k=resolveItem(a,s.item,Object.keys(RC));if(!k)return'「'+s.item+'」の作り方がわからない';const r=RC[k];s._k=k;for(const[m,n]of Object.entries(r.need))if(q(a,m)<n)return IT[k].n+'には'+IT[m].n+'が'+n+'つ必要（今'+q(a,m)+'）';for(const t of r.tools||[])if(!q(a,t))return IT[k].n+'を作るには'+IT[t].n+'が必要';return''},
+  done(a,s){const k=s._k,r=RC[k];skUp(a,'craft');if(R()<r.p(a)*eff(a)){for(const[m,n]of Object.entries(r.need))takeItem(a,m,n);addItem(a,k,1);milestone('craft_'+k,'初めての'+IT[k].n+'：'+a.name+'が作った');return{msg:IT[k].n+'を作った'}}for(const[m,n]of Object.entries(r.fail||{}))takeItem(a,m,n);return{ok:false,msg:IT[k].n+'作りに失敗した'+(r.fail?'（材料を一部無駄にした）':'')}}},
+ make_fire:{cls:'work',cat:'fire',dur:()=>30,check(a,s){if(q(a,'wood')<3)return'薪が3つ必要（今'+q(a,'wood')+'）';if(!q(a,'fiber'))return'火口（ほくち）にする植物繊維が必要';const t=tileAt(a.x,a.y);if(t===T.SHAL||t===T.STREAM||t===T.SPRING)return'水の中では火をおこせない';return''},
+  done(a,s){const m=a.inv.wood?a.inv.wood.m:.5,sh=shelterNear(a),rain=S.wx.rain&&!sh;let p=(.2+.4*a.sk.fire)*(q(a,'drill')?2.2:1)*Math.pow(1-m,2)*(rain?.08:1)*eff(a);p=Math.min(.95,p);skUp(a,'fire');takeItem(a,'fiber',1);
+   if(R()<p){takeItem(a,'wood',3);let f=fires().find(f=>dist(a,f)<=1.5);if(f)f.fuel=3;else f=newPlace('fire',a.x,a.y,{fuel:3});a.boost+=15;milestone('fire','初めての火：'+a.name+'が摩擦で火をおこした');return{msg:'火がついた！（'+f.name+'）'}}
+   return{ok:false,msg:'煙は出たが燃え上がらなかった（薪の湿り気'+Math.round(m*100)+'%'+(rain?'、雨':'')+(q(a,'drill')?'':'、弓ぎりなし')+'）'}}},
+ add_fuel:{cls:'light',cat:'fire',dur:()=>5,check(a,s){const f=fires().find(f=>dist(a,f)<=1.6);if(!f)return'近くに焚き火がない';if(f.fuel<=0)return'火は消えている（make_fireでおこし直す必要がある）';if(!q(a,'wood'))return'薪を持っていない';s._f=f.id;return''},
+  done(a,s){const f=place(s._f),n=Math.min(q(a,'wood'),+s.q||3),m=a.inv.wood.m;takeItem(a,'wood',n);f.fuel+=n*(1-m*.5);return{msg:f.name+'に薪を'+n+'kg足した（残り約'+Math.round(f.fuel/1.6*60)+'分）'}}},
+ cook:{cls:'light',cat:'fire',dur:()=>20,check(a,s){if(!fireNear(a))return'近くに燃えている焚き火がない';if(!['fish','shellfish','mushroom'].some(k=>q(a,k)))return'焼く生の食材を持っていない';return''},
+  done(a,s){if(!fireNear(a))return{ok:false,msg:'焼いている途中で火が消えた'};let left=8,out=[];for(const k of['fish','shellfish','mushroom']){const c=a.inv[k];if(!c||!left)continue;const n=Math.min(c.q,left),fr=c.fr,tox=c.tox;takeItem(a,k,n);addItem(a,IT[k].cooks,n,{fr:Math.min(1,fr+.3),tox});left-=n;out.push(IT[IT[k].cooks].n+n)}return{msg:out.join('・')+'ができた'}}},
+ fill:{cls:'light',cat:'water',dur:()=>5,check(a,s){if(!q(a,'tube'))return'空の竹筒を持っていない';const w=waterNear(a);if(!w)return'近くに汲める真水がない';s._w=w;return''},
+  done(a,s){const n=q(a,'tube');takeItem(a,'tube',n);addItem(a,s._w==='clean'?'safetube':'rawtube',n);return{msg:'竹筒'+n+'本に'+(s._w==='clean'?'泉の水':'小川の生水')+'を汲んだ'}}},
+ boil:{cls:'light',cat:'fire',dur:()=>25,check(a,s){if(!fireNear(a))return'近くに燃えている焚き火がない';if(!q(a,'rawtube'))return'生水の入った竹筒を持っていない';return''},
+  done(a,s){const n=q(a,'rawtube');takeItem(a,'rawtube',n);addItem(a,'safetube',n);milestone('boil','初めての煮沸：'+a.name+'が竹筒で水を煮沸した');return{msg:'竹筒'+n+'本の水を煮沸した'}}},
+ sleep:{cls:'sleep',cat:'rest',dur:(a,s)=>Math.round(clamp(+s.hours||7,1,10)*60),check:()=>'',start(a){a.sleeping=true},tick(a){a.sleeping=true},done(a){a.sleeping=false;return{msg:'目を覚ました'}}},
+ rest:{cls:'rest',cat:'rest',dur:(a,s)=>Math.round(clamp(+s.hours||1,.25,6)*60),check:()=>'',done:()=>({msg:'休んだ'})},
+ build:{cls:'work',cat:'build',dur(a,s){if(s._k==='record')return 15;if(s._k==='stash')return 30;return s._work?60:8},check(a,s){const str=String(s.item||'シェルター');const k=/記録|stone|record/.test(str)?'record':/保管|stash/.test(str)?'stash':'shelter';s._k=k;const t=tileAt(a.x,a.y);if(t<2||t===T.STREAM||t===T.SPRING)return'水の上には建てられない';
+   if(k==='record'){if(!q(a,'stone'))return'記録石にする石が1つ必要';return''}if(k==='stash'){if(q(a,'wood')<2)return'保管所には薪が2つ必要';return''}
+   const site=S.places.find(p=>p.type==='shelter'&&!p.done&&dist(a,p)<=3);const need={wood:10,leaves:8,cord:2},have=site?site.have:{wood:0,leaves:0,cord:0};
+   s._work=Object.keys(need).every(m=>have[m]+q(a,m)>=need[m]);s._site=site?site.id:null;if(!site&&!['wood','leaves','cord'].some(m=>q(a,m)))return'シェルターの材料（薪・葉・紐）を1つも持っていない';return''},
+  done(a,s){const k=s._k;skUp(a,'build');
+   if(k==='record'){takeItem(a,'stone',1);const p=newPlace('record',a.x,a.y,{texts:[]});return{msg:p.name+'を置いた'}}
+   if(k==='stash'){takeItem(a,'wood',2);const p=newPlace('stash',a.x,a.y,{items:{}});milestone('stash','初めての共有の保管所：'+a.name+'が作った');return{msg:p.name+'を作った'}}
+   let site=s._site&&place(s._site);if(!site){site=newPlace('shelter',a.x,a.y,{have:{wood:0,leaves:0,cord:0},need:{wood:10,leaves:8,cord:2},work:0,done:false,helpers:[]});milestone('site','初めての建設：'+a.name+'がシェルターの建設を始めた')}
+   const put=[];for(const m of['wood','leaves','cord']){const n=Math.min(q(a,m),site.need[m]-site.have[m]);if(n>0){takeItem(a,m,n);site.have[m]+=n;put.push(IT[m].n+n)}}
+   if(!site.helpers.includes(a.id))site.helpers.push(a.id);if(site.helpers.length>=2)milestone('coop','初めての共同作業：'+site.helpers.map(i=>S.agents[i].name).join('と')+'がシェルターを一緒に建てた');
+   const lack=Object.keys(site.need).filter(m=>site.have[m]<site.need[m]).map(m=>IT[m].n+'あと'+(site.need[m]-site.have[m]));
+   if(!lack.length&&s._work){site.work+=60*(.8+.4*a.sk.build)*eff(a);if(site.work>=180){site.done=true;milestone('shelter','初めてのシェルター完成：雨風をしのげる場所ができた');return{msg:'シェルターが完成した！'}}return{msg:'シェルターを組み立てた（作業'+Math.round(site.work)+'/180分）'}}
+   return{msg:(put.length?put.join('・')+'を建設地に置いた。':'')+(lack.length?'材料が足りない: '+lack.join('、'):'')}}},
+ write:{cls:'light',cat:'talk',dur:()=>12,check(a,s){const p=nearPlaces(a,['record'],2.5)[0];if(!p)return'近くに記録石がない（build で「記録石」を置ける）';if(!String(s.text||'').trim())return'刻む言葉が空だった';s._p=p.id;return''},
+  done(a,s){const p=place(s._p),text=String(s.text).trim().slice(0,100);p.texts.push({who:a.name,t:S.t,text});a.read[p.id]=p.texts.length;learnFromText(a,text);milestone('record','初めての記録：'+a.name+'が記録石に「'+text.slice(0,30)+'」と刻んだ');if(/ルール|決まり|当番|禁止|約束|担当|係/.test(text))milestone('rule','初めてのルール：'+a.name+'が記録石に「'+text.slice(0,30)+'」と刻んだ');recDirty=true;return{msg:p.name+'に「'+text+'」と刻んだ'}}},
+ give:{cls:'light',cat:'talk',dur:()=>3,check(a,s){const b=S.agents.find(b=>b!==a&&!b.dead&&String(s.target||'').includes(b.name));if(!b)return'渡す相手がわからない';if(dist(a,b)>1.8)return b.name+'が遠くにいて渡せない（すぐそばまで行く必要がある）';const k=resolveItem(a,s.item);if(!k||!q(a,k))return'「'+s.item+'」を持っていない';s._b=b.id;s._k=k;return''},
+  done(a,s){const b=S.agents[s._b],k=s._k,c=a.inv[k];if(!c)return{ok:false,msg:'持ち物がなくなっていた'};const n=Math.min(c.q,Math.max(1,+s.q||1),fits(b,k,9)),fr=c.fr,tox=c.tox;if(n<=0)return{ok:false,msg:b.name+'の荷物がいっぱいで渡せなかった'};takeItem(a,k,n);addItem(b,k,n,{fr,tox});b.rel[a.id]=clamp((b.rel[a.id]??.5)+.15,0,1);a.boost+=5;b.boost+=8;b.heard.push({t:S.t,from:'（出来事）',text:a.name+'から'+IT[k].n+'を'+n+'個もらった'});milestone('gift','初めての贈り物：'+a.name+'が'+b.name+'に'+IT[k].n+'を渡した');return{msg:b.name+'に'+IT[k].n+'を'+n+'個渡した'}}},
+ deposit:{cls:'light',cat:'mat',dur:()=>5,check(a,s){const p=nearPlaces(a,['stash'],2.5)[0];if(!p)return'近くに保管所がない';const k=resolveItem(a,s.item);if(!k||!q(a,k))return'「'+s.item+'」を持っていない';s._p=p.id;s._k=k;return''},
+  done(a,s){const p=place(s._p),n=takeItem(a,s._k,Math.max(1,+s.q||q(a,s._k)));p.items[s._k]=(p.items[s._k]||0)+n;return{msg:p.name+'に'+IT[s._k].n+'を'+n+'個預けた'}}},
+ take:{cls:'light',cat:'mat',dur:()=>5,check(a,s){const p=nearPlaces(a,['stash'],2.5)[0];if(!p)return'近くに保管所がない';const k=resolveItem(a,s.item,Object.keys(p.items).filter(k=>p.items[k]>0));if(!k)return'保管所に「'+s.item+'」はない';s._p=p.id;s._k=k;return''},
+  done(a,s){const p=place(s._p),n=Math.min(p.items[s._k]||0,Math.max(1,+s.q||1),fits(a,s._k,99));if(n<=0)return{ok:false,msg:'持ち出せなかった'};p.items[s._k]-=n;addItem(a,s._k,n);return{msg:p.name+'から'+IT[s._k].n+'を'+n+'個取り出した'}}},
+ drop:{cls:'light',cat:'mat',dur:()=>2,check(a,s){const k=resolveItem(a,s.item);if(!k||!q(a,k))return'「'+s.item+'」を持っていない';s._k=k;return''},
+  done(a,s){const n=takeItem(a,s._k,Math.max(1,+s.q||q(a,s._k)));return{msg:IT[s._k].n+'を'+n+'個その場に捨てた'}}},
+ talk:{cls:'light',cat:'talk',dur:()=>10,check(a,s){return String(s.text||'').trim()?'':'話す言葉が空だった'},start(a,s){speak(a,s.text)},done:()=>({msg:'話した'})},
+};
+A.wait=A.rest;
+const ACTJ={move:'移動',drink:'水を飲む',eat:'食事',forage:'採集',gather:'素材集め',fish:'漁',craft:'道具づくり',make_fire:'火おこし',add_fuel:'薪をくべる',cook:'料理',fill:'水汲み',boil:'煮沸',sleep:'睡眠',rest:'休憩',wait:'休憩',build:'建築',write:'記録',give:'手渡し',deposit:'預ける',take:'取り出す',drop:'捨てる',talk:'会話'};
+
+function startStep(a,s){
+ if(s.action==='move'){const t=resolveTarget(a,s.target);if(!t)return'行き先が指定されていない';if(t.err)return t.err;const p=findPath(Math.round(a.x),Math.round(a.y),t.x,t.y);if(!p)return t.label+'へ行く道が見つからない';s.path=p;s.pi=0;s.label=t.label;s.cls='walk';s.cat=/方角/.test(t.label)?'move':'move';a.step=s;return''}
+ const D=A[s.action];if(!D)return'「'+s.action+'」という行動はできない';
+ const err=D.check(a,s);if(err)return err;s.cls=D.cls;s.cat=D.cat;s.left=D.dur(a,s);a.step=s;if(D.start)D.start(a,s);return'';
+}
+function finishStep(a,s,ok,msg){
+ const prev=a.hist[a.hist.length-1],dup=prev&&!ok&&prev.msg===msg&&S.t-prev.t<90;
+ if(dup){prev.t=S.t;prev.n=(prev.n||1)+1}else{a.hist.push({t:S.t,act:ACTJ[s.action]||s.action,ok,msg});if(a.hist.length>10)a.hist.shift()}
+ if(!dup&&(!ok||!['rest','wait','talk','sleep','move'].includes(s.action)))addLog(a,a.name+'：'+msg,ok?'act':'bad');
+ a.step=null;a.sleeping=false;if(!ok){a.plan=[];a.fails++}else a.fails=0;
+ if(a.pend){a.plan=[];a.pend=false}
+}
+function nextStep(a){
+ while(a.plan.length){const s=a.plan.shift();const err=startStep(a,s);if(!err)return;finishStep(a,s,false,err);return}
+ needPlan(a);
+}
+function agentTick(a){
+ if(a.dead)return;phys(a);if(a.dead)return;
+ if(S.t%5===0)see(a);
+ if(a.fatigue>=100&&!a.sleeping&&!a.thinking&&!(a.step&&a.step.action==='sleep')){a.plan=[{action:'sleep',hours:4}];a.step=null;addLog(a,a.name+'は疲れ果てて倒れるように眠り込んだ','bad')}
+ emergency(a);
+ if(a.thinking)return;
+ if(!a.step){nextStep(a);return}
+ const s=a.step;addWork(a,s.cat||'rest',1);
+ if(s.action==='move'){if(moveTick(a,s))finishStep(a,s,true,s.label+'に着いた');return}
+ s.left--;const D=A[s.action];if(D.tick)D.tick(a,s);
+ if(s.action==='sleep'&&(a.core<35.2||a.health<25)&&s.left>30){a.sleeping=false;finishStep(a,s,false,'寒さと体の不調で目が覚めた');return}
+ if(s.left<=0){const r=D.done(a,s)||{};finishStep(a,s,r.ok!==false,r.msg||'')}
+}
+function emergency(a){
+ if(a.thinking)return;const e=a.emerg,cur=a.step&&a.step.action;
+ const fire=fireNear(a,2.6);
+ if(a.core<35.4&&!fire&&!['make_fire','move'].includes(cur)&&S.t-(e.cold||-999)>120){e.cold=S.t;interrupt(a,'体が冷え切って震えが止まらない')}
+ else if(a.def>3&&!['drink','move'].includes(cur)&&S.t-(e.th||-999)>120){e.th=S.t;interrupt(a,'喉の渇きが限界に近い')}
+ else if(a.health<30&&S.t-(e.hp||-999)>240){e.hp=S.t;interrupt(a,'体の具合がひどく悪い')}
+}
+function interrupt(a,why){if(!a.step&&!a.plan.length)return;a.plan=[];if(a.step){a.hist.push({t:S.t,act:ACTJ[a.step.action],ok:false,msg:'中断：'+why});a.step=null}a.sleeping=false;addLog(a,a.name+'は予定を中断した（'+why+'）','bad')}
+
+/* ---------- 頭脳 ---------- */
+function needPlan(a){
+ a.step=null;
+ const useClaude=S.mode==='claude'&&sample&&S.t>=S.claudeOff&&a.fails<3;
+ if(useClaude)askClaude(a);else{const d=simplePlan(a);applyDecision(a,d,'簡易AI');if(a.fails>=3)a.fails=0}
+}
+function applyDecision(a,d,src){
+ if(!d||typeof d!=='object')d={};
+ let plan=Array.isArray(d.plan)?d.plan:[];
+ plan=plan.slice(0,4).map(s=>({action:String(s.action||'').toLowerCase().trim(),target:s.target,item:s.item,q:s.q,text:s.text,hours:s.hours})).filter(s=>s.action==='move'||A[s.action]);
+ if(!plan.length){const f=simplePlan(a);plan=f.plan;d.thought=d.thought||f.thought;src='簡易AI'}
+ a.plan=plan;a.lastPlan=plan.map(s=>({...s}));a.thought=String(d.thought||'').slice(0,160);a.src=src;
+ if(d.memo&&String(d.memo).trim()){a.memo.push(String(d.memo).trim().slice(0,100));if(a.memo.length>12)a.memo.shift()}
+ if(d.say&&String(d.say).trim())speak(a,d.say);
+}
+async function askClaude(a){
+ a.thinking=true;const prompt=buildPrompt(a),ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
+ try{const v=await sample.json(prompt,{modelTier:S.tier,signal:ctl.signal,cache:false});if(!S||a.dead)return;applyDecision(a,v,'Claude')}
+ catch(e){const code=e&&e.code;if(code==='not_granted'){S.mode='simple';sampleState='denied';addLog(null,'Claudeの利用が許可されなかったため、簡易AIに切り替えた','sys')}else if(code==='rate_limited'){S.claudeOff=S.t+180;addLog(null,'Claudeの利用枠の上限に近いため、3時間（ゲーム内）だけ簡易AIで代わりに動かす','sys')}else addLog(null,a.name+'の判断でClaudeから答えが返らなかったため、今回は簡易AIで代わりに動かす','sys');applyDecision(a,simplePlan(a),'簡易AI')}
+ finally{clearTimeout(to);a.thinking=false}
+}
+const feel={
+ hunger:a=>a.stomach>1500?'満腹':a.stomach>800?'少し空腹':a.stomach>300?'空腹':'ひどい空腹（力が出ない）',
+ thirst:a=>a.def<.5?'渇きなし':a.def<1.5?'喉が渇いている':a.def<3?'強い渇き（頭痛・集中力の低下）':'危険な脱水（めまい・意識がぼんやりする）',
+ temp:a=>a.core>=38?'熱っぽくて暑い':a.core>=36.5?'体温は快適':a.core>=35.8?'寒い':a.core>=35?'寒くて震えが止まらない':'低体温症（危険・手がうまく動かない）',
+ tired:a=>a.fatigue<30?'元気':a.fatigue<60?'少し疲れている':a.fatigue<85?'かなり疲れている':'疲労困憊（今にも倒れそう）',
+ hp:a=>a.health>80?'健康':a.health>55?'少し具合が悪い':a.health>30?'具合が悪い':'命が危ない',
+ mood:a=>a.mood>70?'前向き':a.mood>50?'落ち着いている':a.mood>30?'不安・いらいら':'絶望的な気分'
+};
+const skJ=v=>v<.15?'素人':v<.4?'少し慣れた':v<.7?'慣れている':'熟練';
+function placeInfo(p,a){
+ const vis=dist(a,p)<=vision(a),lvl=x=>x/p.max>.6?'たくさんある':x/p.max>.25?'少しある':x>=1?'わずか':'採り尽くされた';let s='';
+ if(p.type==='spring')s='きれいな湧き水';else if(p.type==='stream')s='流れる真水（生水）';else if(p.type==='beach')s='最初に流れ着いた浜';
+ else if(['palm','berry','mush','shell','forest','bamboo'].includes(p.type))s=vis?lvl(p.stock):'（最後に見たときは食料・素材があった）';
+ if(p.type==='shell')s+='・干潮のときだけ貝が採れる';if(p.type==='fish')s='魚がいる浅瀬'+(vis?'（'+(p.stock/p.max>.5?'魚影が多い':'魚影は少ない')+'）':'');
+ if(p.type==='grass')s='植物繊維が採れる';if(p.type==='rock')s='石がいくらでもある';
+ if(p.type==='fire')s=p.fuel>0?'燃えている（燃料'+p.fuel.toFixed(1)+'kg・約'+Math.round(p.fuel/1.6*60)+'分）':'消えている';
+ if(p.type==='shelter')s=p.done?'完成している':'建設中（薪'+p.have.wood+'/10・葉'+p.have.leaves+'/8・紐'+p.have.cord+'/2、作業'+Math.round(p.work)+'/180分）';
+ if(p.type==='stash')s='中身: '+(Object.entries(p.items).filter(([,n])=>n>0).map(([k,n])=>IT[k].n+n).join('、')||'空');
+ if(p.type==='record')s='刻まれた言葉'+p.texts.length+'件';
+ return s;
+}
+function buildPrompt(a){
+ const w=S.wx,h=hour(),L=sunL(),others=S.agents.filter(b=>b!==a);
+ const wx={clear:'晴れ',cloudy:'曇り',rain:'雨',storm:'嵐（強風と豪雨）'}[w.st];
+ const known=a.known.map(place).filter(Boolean).map(p=>{const d=dist(a,p);return{p,d}}).sort((x,y)=>x.d-y.d);
+ const around=[];for(const t of[T.FOREST,T.GRASS,T.ROCK,T.SAND,T.SHAL,T.STREAM,T.SPRING,T.BAMBOO]){if(tileNear(a,t,2.2))around.push(TNAME[t])}
+ const lines=[];
+ lines.push('あなたは無人島に流れ着いた人間「'+a.name+'」です。AIとしてではなく、この世界の中で生きる一人の人間として考え、行動を選んでください。');
+ lines.push('性格：'+a.mbti+'（'+MB[a.mbti]+'）。一般的な現代人で、サバイバルの本格的な経験はない。');
+ lines.push('一緒に流れ着いた仲間：'+others.map(b=>b.name+(b.dead?'（亡くなった）':'')).join('、')+'。');
+ lines.push('世界は現実の物理・化学・生物学に近い法則で動いています。あなたにできるのは行動を選ぶことだけで、結果は世界が決めます。失敗もします。');
+ lines.push('\n## いま');
+ lines.push(tstr(S.t)+'（'+(L>.6?'昼':L>.1?'薄明かり':'夜・暗い')+'）。天気：'+wx+'、気温'+w.temp.toFixed(0)+'℃、風'+w.wind.toFixed(0)+'m/s。潮：'+(S.tide<-.25?'干潮':S.tide>.4?'満潮':'中くらい')+'。');
+ lines.push('足元：'+TNAME[tileAt(a.x,a.y)]+'。すぐ近くにあるもの：'+(around.join('・')||'特になし')+(shelterNear(a)?'。シェルターの中にいる':'')+(fireNear(a,2.6)?'。焚き火のそばで暖かい':'')+(tileAt(a.x,a.y)===T.FOREST?'。森の木々が風雨を少し和らげている':''));
+ lines.push('（体を寄せ合って休んだり眠ったりすると熱が逃げにくい。森の中は風と雨が和らぐ）');
+ lines.push('\n## 体の感覚');
+ lines.push('空腹：'+feel.hunger(a)+'（胃の中 約'+Math.round(a.stomach)+'kcal、最後の食事から'+Math.round((S.t-a.lastMeal)/60)+'時間）');
+ lines.push('喉の渇き：'+feel.thirst(a)+'（約'+a.def.toFixed(1)+'L不足）');
+ lines.push('体温：'+feel.temp(a)+'（'+a.core.toFixed(1)+'℃）'+(a.wet>.5?'。服がずぶ濡れ':a.wet>.15?'。服が湿っている':''));
+ lines.push('疲れ：'+feel.tired(a)+'（'+Math.round(a.fatigue)+'/100）　体調：'+feel.hp(a)+'（'+Math.round(a.health)+'/100）　気分：'+feel.mood(a));
+ const cond=[];if(a.injury>S.t)cond.push('けがをしていて動きにくい');for(const i of a.ill)if(i.on<=S.t)cond.push(i.type==='poison'?'激しい吐き気と腹痛':'下痢と微熱');if(cond.length)lines.push('症状：'+cond.join('、'));
+ lines.push('\n## 持ち物（'+weight(a).toFixed(1)+'/'+cap(a)+'kg）');
+ lines.push(Object.entries(a.inv).map(([k,c])=>IT[k].n+'×'+c.q+(IT[k].life&&c.fr<.35?'（傷みかけ）':'')+(k==='wood'?'（湿り気'+Math.round(c.m*100)+'%）':'')).join('、')||'何も持っていない');
+ lines.push('技能：火おこし'+skJ(a.sk.fire)+'・漁'+skJ(a.sk.fish)+'・道具づくり'+skJ(a.sk.craft)+'・採集'+skJ(a.sk.forage)+'・建築'+skJ(a.sk.build));
+ lines.push('\n## 知っている場所（IDで指定できる。距離は1マス約50m）');
+ for(const{p,d}of known.slice(0,24)){const dx=p.x-a.x,dy=p.y-a.y;lines.push('- '+p.id+' '+p.name+'：'+(d<1.5?'ここ':dirName(dx,dy)+'へ'+Math.round(d)+'マス')+'。'+placeInfo(p,a)+(d<=vision(a)?' [見えている]':''))}
+ const vis=others.filter(b=>dist(a,b)<=vision(a)+1);
+ lines.push('\n## 見えている人');
+ lines.push(vis.length?vis.map(b=>b.name+'：'+(dist(a,b)<1.5?'すぐそば':dirName(b.x-a.x,b.y-a.y)+'へ'+Math.round(dist(a,b))+'マス')+'、'+(b.dead?'倒れて動かない':b.sleeping?'眠っている':b.step?ACTJ[b.step.action]+'をしている':'考え込んでいる')+(b.wet>.5?'、ずぶ濡れ':'')).join('\n'):'誰も見えない');
+ lines.push('\n## 最近聞いた言葉');
+ lines.push(a.heard.slice(-8).map(m=>'['+tstr(m.t)+'] '+m.from+'：「'+m.text+'」').join('\n')||'なし');
+ const recs=a.known.map(place).filter(p=>p&&p.type==='record');
+ if(recs.length){lines.push('\n## 記録石に刻まれた言葉');for(const p of recs){const n=dist(a,p)<=vision(a)?p.texts.length:(a.read[p.id]||0);lines.push(p.name+'：'+(p.texts.slice(0,n).slice(-10).map(x=>x.who+'「'+x.text+'」').join(' / ')||'まだ何もない'))}}
+ lines.push('\n## 自分のメモ');lines.push(a.memo.join('\n')||'なし');
+ lines.push('\n## 最近の自分の行動と結果');lines.push(a.hist.slice(-6).map(r=>'['+tstr(r.t)+'] '+r.act+'：'+(r.ok?'':'失敗・')+r.msg).join('\n')||'まだ何もしていない');
+ lines.push(`
+## できる行動（action）
+- move：target へ移動。target＝場所ID（例 ${known[0]?known[0].p.id:'P1'}）／仲間の名前／explore_north・explore_south・explore_east・explore_west（未知の方角を探索）
+- drink：近くの水を飲む（泉は比較的安全、小川の生水は腹を壊す危険）。item に「竹筒」や「ヤシの実」を指定するとそれを飲む
+- eat：item の食べ物を食べる。q で個数（省略で満腹近くまで）。生魚・生の貝・傷んだ物は食中毒の危険
+- forage：近くの食料を採る 60分（ヤシ林・ベリーの茂み・キノコの森・磯〔干潮時のみ〕）。target に場所IDも可
+- gather：item＝薪｜石｜植物繊維｜葉｜竹 を集める 45分（森・岩場や磯・草原・ヤシ林・竹林の近くで）
+- fish：浅瀬で魚を獲る 60分（素手は難しく槍があると有利。体が濡れる）
+- craft：item＝石器｜槍｜紐｜竹筒｜弓ぎり｜籠
+  レシピ：石器＝石2／槍＝薪1＋石器／紐＝植物繊維3／竹筒＝竹1＋石器／弓ぎり＝薪2＋紐1＋石器／籠＝植物繊維6（持てる重さ＋8kg）
+- make_fire：火をおこす 30分（薪3・植物繊維1が必要。湿った薪や雨では成功しにくい。弓ぎりがあると成功しやすい）
+- add_fuel：近くの焚き火に薪を q kg足す（焚き火は1時間に約1.6kg燃える）
+- cook：焚き火のそばで生の食材を焼く 20分
+- fill：水辺で空の竹筒に水を汲む ／ boil：焚き火のそばで竹筒の生水を煮沸する 25分
+- sleep：hours 時間眠る ／ rest：hours 時間休む
+- build：item＝シェルター｜記録石｜保管所。シェルターは建設地に材料（薪10・葉8・紐2）を持ち寄り、合計180分の作業で完成（何人でも協力できる。材料がそろうまでは置くだけ）。記録石は石1、保管所は薪2
+- write：近くの記録石に text を刻む（ルール・地図・約束など。みんなが後から読める）
+- give：target（仲間の名前）に item を q 個渡す（すぐそばにいるときだけ）
+- deposit／take：保管所に item を q 個 預ける／取り出す
+- drop：item を q 個その場に捨てる（荷物が重いとき）
+- talk：text を話す（声が届くのは約300m）
+
+## 答え方
+次の形のJSONだけを返してください（説明やコードブロックは不要）。
+{"thought":"今の気持ちと考え（一人称で1〜2文）","say":"近くの人に話す言葉（なければ空文字）","memo":"覚えておきたいこと（なければ空文字）","plan":[{"action":"move","target":"P3"},{"action":"drink"}]}
+plan は1〜4ステップ。順番に実行され、どこかで失敗するとそこで止まって、またあなたに相談が来ます。仲間と話し合ったり、役割を分けたり、ルールを決めたりするのも自由です。`);
+ return lines.join('\n');
+}
+
+/* ---------- 簡易AI（ルールで動く頭脳） ---------- */
+function simplePlan(a){
+ const P=[],has=k=>q(a,k),h=hour(),night=h>=20||h<5,mb=a.mbti,role=a.id%3;
+ const kn=t=>a.known.map(place).filter(p=>p&&(Array.isArray(t)?t.includes(p.type):p.type===t)).sort((p,b)=>dist(a,p)-dist(a,b));
+ const litFire=kn('fire').find(f=>f.fuel>0),camp=litFire||kn('fire')[0]||kn('shelter')[0];
+ const canOpen=has('tool')||has('stone');
+ const food=['cfish','cshell','berry','cmush','coconut'].find(k=>has(k)&&(k!=='coconut'||canOpen)),raw=['fish','shellfish'].find(k=>has(k));
+ const foodCount=['cfish','cshell','berry','coconut','fish','shellfish'].reduce((s,k)=>s+has(k),0);
+ const explore=()=>{const ds=['explore_north','explore_south','explore_east','explore_west'].sort(()=>R()-.5);return ds.find(d=>{const t=resolveTarget(a,d);return t&&!t.err})||ds[0]};
+ const go=p=>{if(p&&dist(a,p)>1.5)P.push({action:'move',target:p.id})};
+ const water=()=>{const sp=kn('spring')[0],stv=kn('stream')[0];return sp&&(!stv||dist(a,sp)<dist(a,stv)+18)?sp:stv||sp};
+ const foodSpot=()=>{const low=S.tide<-.25;return kn(low?['shell','palm','berry']:['palm','berry']).filter(p=>p.stock>=2&&(p.type!=='palm'||canOpen))[0]};
+ const SRC={wood:[T.FOREST,T.BAMBOO],stone:[T.ROCK],fiber:[T.GRASS],leaves:[T.FOREST],bamboo:[T.BAMBOO]};
+ const fetchMat=(k,types,why)=>{const p=kn(types)[0];if(!p&&!SRC[k].some(t=>tileNear(a,t,1.4))){P.push({action:'move',target:explore()});return IT[k].n+'が採れる場所を探しに行こう。'}if(weight(a)+IT[k].w*4>cap(a))P.push({action:'drop',item:IT[heavy()].n,q:3});go(p);P.push({action:'gather',item:IT[k].n});return why};
+ const heavy=()=>Object.keys(a.inv).filter(k=>!['tool','spear','drill','basket','tube','safetube'].includes(k)).sort((x,y)=>IT[y].w*q(a,y)-IT[x].w*q(a,x))[0]||'stone';
+ const cold=a.core<36.2||(a.wet>.45&&S.wx.temp<18);
+ let th='',say='';
+ if(a.def>1.3){if(has('safetube')){P.push({action:'drink',item:'竹筒'});th='竹筒の水を飲んでおこう。'}else{const w=water();if(w){go(w);P.push({action:'drink'});if(has('tube'))P.push({action:'fill'});th='喉がからからだ。'+w.name+'で水を飲もう。'}else if(has('coconut')&&canOpen){P.push({action:'drink',item:'ヤシの実'});th='ヤシの実の果汁でしのごう。'}else{P.push({action:'move',target:explore()});th='水を探さないと…。真水が流れている場所はないだろうか。'}}}
+ else if(cold&&litFire&&dist(a,litFire)<25){go(litFire);if(has('wood')&&litFire.fuel<2)P.push({action:'add_fuel',q:2});P.push({action:'rest',hours:1});th='寒い…火のそばで体を温めて服を乾かそう。'}
+ else if(cold&&has('wood')>=3&&has('fiber')&&(!S.wx.rain||shelterNear(a))){P.push({action:'make_fire'});th='体が冷えてきた。今のうちに火をおこす。'}
+ else if(cold&&(S.wx.rain||night)){const sh=kn('shelter').find(p=>p.done),fo=kn(['forest','mush','bamboo'])[0],mate=S.agents.find(b=>b!==a&&!b.dead&&(b.sleeping||(b.step&&b.step.cls==='rest'))&&dist(a,b)<15);
+  if(sh)go(sh);else if(mate)P.push({action:'move',target:mate.name});else go(fo);P.push({action:night?'sleep':'rest',hours:night?6:2});th=mate&&!sh?mate.name+'のそばで身を寄せ合って寒さをしのごう。':'雨風を避けられる場所でじっとしていよう。';if(!mate)say='寒すぎる。森の中で身を寄せ合おう'}
+ else if((night&&a.fatigue>30)||a.fatigue>80){const spot=kn('shelter').find(p=>p.done)||litFire;go(spot);if(litFire&&has('wood'))P.push({action:'add_fuel',q:Math.min(3,has('wood'))});P.push({action:'sleep',hours:night?7:3});th=night?'今日はもう休もう。':'疲れた。少し眠る。'}
+ else if(a.stomach<600&&(food||raw)){if(raw&&litFire&&dist(a,litFire)<20){go(litFire);P.push({action:'cook'},{action:'eat'});th='生のままは危ない。焼いてから食べよう。'}else if(food){P.push({action:'eat',item:IT[food].n});th='お腹が空いた。'+IT[food].n+'を食べよう。'}else if(a.stomach<150){P.push({action:'eat',item:IT[raw].n});th='危ないのはわかっているけど、生でも食べるしかない。'}}
+ if(!P.length&&weight(a)>cap(a)-1.5){const st=kn('stash')[0],k=heavy();if(st&&dist(a,st)<12){go(st);P.push({action:'deposit',item:IT[k].n,q:q(a,k)})}else P.push({action:'drop',item:IT[k].n,q:Math.ceil(q(a,k)/2)});th='荷物が重すぎる。少し減らそう。'}
+ if(!P.length&&a.stomach<250&&(role===1||a.fat<56000||!foodCount)){const fp=foodSpot();if(fp){go(fp);P.push({action:'forage',target:fp.id});th=fp.name+'で食べ物を採ってこよう。'}else if(has('spear')&&kn('fish')[0]){go(kn('fish')[0]);P.push({action:'fish'});th='槍で魚を突いてみる。'}else{P.push({action:'move',target:explore()});th='食べられる物を探しに行こう。'}}
+ if(!P.length&&litFire&&litFire.fuel<1.5&&has('wood')&&dist(a,litFire)<20){go(litFire);P.push({action:'add_fuel',q:has('wood')});th='火が弱ってきた。薪を足さないと。'}
+ if(!P.length&&raw&&litFire&&dist(a,litFire)<20){go(litFire);P.push({action:'cook'});th='獲れた物は傷む前に焼いておこう。'}
+ if(!P.length&&!has('tool')&&has('stone')<2&&(role===0||(has('coconut')&&!canOpen))&&kn(['rock','shell'])[0])th=fetchMat('stone',['rock','shell'],'石があれば道具も作れるし、ヤシの実も割れる。');
+ if(!P.length&&!has('tool')&&has('stone')>=2&&role===0){P.push({action:'craft',item:'石器'});th='石を打ち欠いて刃物を作ってみる。'}
+ if(!P.length&&!litFire&&(role!==1||h>15)){if(has('wood')<3)th=fetchMat('wood','forest','火をおこすために薪を集めよう。');else if(!has('fiber'))th=fetchMat('fiber','grass','火口にする乾いた植物繊維が要る。');else{const wt=[T.SHAL,T.STREAM,T.SPRING].includes(tileAt(a.x,a.y));go(camp||(wt?kn(['beach','grass','forest'])[0]:null));P.push({action:'make_fire'});th='火があれば暖も取れるし料理もできる。火をおこそう。'}}
+ if(!P.length&&role===0){
+  if(!has('tool')){if(has('stone')>=2){P.push({action:'craft',item:'石器'});th='石を打ち欠いて刃物を作ってみる。'}else th=fetchMat('stone',['rock','shell'],'道具の材料になる石を拾いに行こう。')}
+  else if(!has('drill')&&has('cord')&&has('wood')>=2){P.push({action:'craft',item:'弓ぎり'});th='弓ぎりがあれば火おこしがずっと楽になる。'}
+  else if(has('wood')<6)th=fetchMat('wood','forest','夜に備えて薪を蓄えておこう。');
+  else if(litFire){go(litFire);P.push({action:'add_fuel',q:3});th='火の番はわたしがやる。'}
+ }
+ if(!P.length&&role===1){
+  if(has('tool')&&!has('spear')&&has('wood')){P.push({action:'craft',item:'槍'});th='槍があれば魚が獲れるかもしれない。'}
+  else if(!has('tool')&&has('stone')>=2){P.push({action:'craft',item:'石器'});th='石器を作っておこう。'}
+  else if(foodCount<6){const fp=foodSpot();if(has('spear')&&kn('fish')[0]&&R()<.5){go(kn('fish')[0]);P.push({action:'fish'});th='みんなの分の魚を獲ってくる。'}else if(fp){go(fp);P.push({action:'forage',target:fp.id});th='みんなの分の食料を集めておこう。'}}
+  else if(R()<.5){P.push({action:'move',target:explore()});th='島のまだ見ていない所を調べてみよう。'}
+ }
+ if(!P.length&&role===2){
+  const site=kn('shelter').find(p=>!p.done),doneSh=kn('shelter').some(p=>p.done);
+  if(!has('tool')){if(has('stone')>=2){P.push({action:'craft',item:'石器'});th='まず石器がないと何も始まらない。'}else th=fetchMat('stone',['rock','shell'],'石器用の石を拾ってくる。')}
+  else if(!has('tube')&&!has('safetube')&&!has('rawtube')&&kn('bamboo')[0]){if(!has('bamboo'))th=fetchMat('bamboo','bamboo','竹を切ってこよう。');else{P.push({action:'craft',item:'竹筒'});th='竹筒があれば水を運んで煮沸できる。'}}
+  else if(has('rawtube')&&litFire){go(litFire);P.push({action:'boil'});th='生水は煮沸しておこう。'}
+  else if(!doneSh&&camp){const hv=site?site.have:{wood:0,leaves:0,cord:0};
+   if(hv.cord+has('cord')<2){if(has('fiber')>=3){P.push({action:'craft',item:'紐'});th='シェルター用の紐を編もう。'}else th=fetchMat('fiber','grass','紐の材料を集める。')}
+   else if(hv.leaves+has('leaves')<8)th=fetchMat('leaves',['palm','forest'],'屋根にする葉を集めよう。');
+   else if(hv.wood+has('wood')<10)th=fetchMat('wood','forest','骨組みにする木が要る。');
+   else{go(site||camp);P.push({action:'build',item:'シェルター'});th='材料がそろった。シェルターを組み立てよう。'}}
+ }
+ if(!P.length&&site0(a,kn)){const s=site0(a,kn);if(['wood','leaves','cord'].some(m=>has(m))){go(s);P.push({action:'build',item:'シェルター'});th='シェルター作りを手伝おう。'}}
+ if(!P.length&&mb[3]==='J'&&litFire&&!kn('record').length&&has('stone')){go(litFire);P.push({action:'build',item:'記録石'},{action:'write',text:'水は'+((kn('spring')[0]||kn('stream')[0]||{name:'?'}).name)+'。生水は煮沸すること。火を絶やさないこと'});th='大事なことは石に刻んでおこう。忘れないように。'}
+ if(!P.length){if(R()<.4){P.push({action:'move',target:explore()});th='島のまだ見ていない所を調べてみよう。'}else th=fetchMat('wood','forest','薪はいくらあっても困らない。')}
+ const near=S.agents.filter(b=>b!==a&&!b.dead&&!b.sleeping&&dist(a,b)<=6);
+ if(near.length&&R()<(mb[0]==='E'?.4:.12)){const b=near[ri(0,near.length-1)],sp=kn('spring')[0],opts=[];
+  if(sp&&!b.known.includes(sp.id))opts.push(b.name+'、'+sp.name+'に飲める水があったよ');if(!litFire)opts.push('火をおこさないと夜がもたない。'+b.name+'、薪を集めてくれる？');if(litFire)opts.push('火は'+litFire.name+'にある。寒くなったら戻ってきて');if(b.stomach<400)opts.push(b.name+'、顔色が悪いよ。何か食べた？');opts.push(['わたしは火と薪を見ておく','わたしは食べ物を集めてくる','わたしは道具と寝床を作る'][role]);say=opts[ri(0,opts.length-1)]}
+ const hungry=S.agents.find(b=>b!==a&&!b.dead&&dist(a,b)<=1.8&&b.stomach<300);
+ if(hungry&&food&&has(food)>=2&&(mb[2]==='F'||R()<.3)){P.unshift({action:'give',target:hungry.name,item:IT[food].n,q:1});th=hungry.name+'がひどくお腹を空かせている。分けてあげよう。'}
+ return{thought:th,plan:P,say};
+}
+function site0(a,kn){return kn('shelter').find(p=>!p.done)}
+
+/* ---------- 描画 ---------- */
+function buildTerrain(){
+ const wpx=cv.parentElement.clientWidth||800;ts=Math.max(6,Math.floor(wpx/W));const dpr=Math.min(2,window.devicePixelRatio||1);
+ cv.width=W*ts*dpr;cv.height=H*ts*dpr;cv.style.aspectRatio=W+'/'+H;ctx.setTransform(dpr,0,0,dpr,0,0);
+ terr=document.createElement('canvas');terr.width=W*ts*dpr;terr.height=H*ts*dpr;const g=terr.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+ dark=document.createElement('canvas');dark.width=W*ts;dark.height=H*ts;
+ const r=rng(S.seed*13+5);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=S.tiles[idx(x,y)];g.fillStyle=TCOL[t];g.fillRect(x*ts,y*ts,ts+.5,ts+.5);const v=r();g.fillStyle=v<.5?'rgba(0,0,0,'+(v*.08)+')':'rgba(255,255,255,'+((v-.5)*.08)+')';g.fillRect(x*ts,y*ts,ts+.5,ts+.5)}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=S.tiles[idx(x,y)],px=x*ts,py=y*ts;
+  if(t===T.SAND)for(const[dx,dy]of DIRS8.slice(0,4)){if(inb(x+dx,y+dy)&&S.tiles[idx(x+dx,y+dy)]===T.SHAL){g.fillStyle='rgba(255,255,255,.35)';g.fillRect(px+(dx>0?ts-2:0),py+(dy>0?ts-2:0),dx?2:ts,dy?2:ts)}}
+  if(t===T.FOREST){for(let k=0;k<2;k++){g.fillStyle=k?'#2f7338':'#357d3d';g.beginPath();g.arc(px+ts*(.3+r()*.4),py+ts*(.3+r()*.4),ts*(.32+r()*.12),0,7);g.fill()}}
+  if(t===T.GRASS&&r()<.35){g.strokeStyle='#76ad4e';g.lineWidth=1;const bx=px+r()*ts,by=py+r()*ts;g.beginPath();g.moveTo(bx,by);g.lineTo(bx-2,by-ts*.3);g.moveTo(bx,by);g.lineTo(bx+2,by-ts*.3);g.stroke()}
+  if(t===T.ROCK){g.fillStyle='#857f74';g.beginPath();g.ellipse(px+ts*(.3+r()*.4),py+ts*(.4+r()*.3),ts*.3,ts*.2,0,0,7);g.fill()}
+  if(t===T.BAMBOO){g.strokeStyle='#4f8a36';g.lineWidth=Math.max(1,ts*.1);for(let k=0;k<3;k++){const bx=px+ts*(.2+k*.3);g.beginPath();g.moveTo(bx,py+ts);g.lineTo(bx,py+ts*.05);g.stroke()}}
+  if(t===T.STREAM||t===T.SPRING){g.fillStyle='rgba(255,255,255,.25)';g.fillRect(px+ts*.2,py+ts*.45,ts*.6,ts*.1)}
+ }
+}
+function drawPlace(p,now){
+ const px=(p.x+.5)*ts,py=(p.y+.5)*ts,u=ts;ctx.save();
+ if(p.type==='palm'){for(let k=0;k<3;k++){const ox=px+(k-1)*u*.7,oy=py+(k%2)*u*.4;ctx.strokeStyle='#8a6a3c';ctx.lineWidth=Math.max(1.5,u*.14);ctx.beginPath();ctx.moveTo(ox,oy+u*.5);ctx.quadraticCurveTo(ox+u*.2,oy,ox+u*.1,oy-u*.6);ctx.stroke();ctx.strokeStyle='#2e8b3e';ctx.lineWidth=Math.max(1.5,u*.16);for(let f=0;f<5;f++){const an=f/5*Math.PI*2+.3;ctx.beginPath();ctx.moveTo(ox+u*.1,oy-u*.6);ctx.quadraticCurveTo(ox+u*.1+Math.cos(an)*u*.5,oy-u*.9+Math.sin(an)*u*.2,ox+u*.1+Math.cos(an)*u*.75,oy-u*.45+Math.sin(an)*u*.35);ctx.stroke()}if(p.stock>k*4){ctx.fillStyle='#7a4f22';ctx.beginPath();ctx.arc(ox+u*.15,oy-u*.5,u*.12,0,7);ctx.fill()}}}
+ else if(p.type==='berry'){for(let k=0;k<3;k++){const ox=px+(k-1)*u*.65,oy=py+(k===1?-u*.3:u*.1);ctx.fillStyle='#2f7a3a';ctx.beginPath();ctx.arc(ox,oy,u*.42,0,7);ctx.fill();const n=Math.round(p.stock/p.max*5);ctx.fillStyle='#d6304b';for(let b=0;b<n;b++){ctx.beginPath();ctx.arc(ox+Math.cos(b*2.2+k)*u*.25,oy+Math.sin(b*2.2+k)*u*.22,u*.08,0,7);ctx.fill()}}}
+ else if(p.type==='mush'){const n=Math.max(1,Math.round(p.stock/p.max*5));for(let k=0;k<n;k++){const ox=px+Math.cos(k*2.4)*u*.6,oy=py+Math.sin(k*2.4)*u*.5;ctx.fillStyle='#efe6d2';ctx.fillRect(ox-u*.04,oy,u*.08,u*.18);ctx.fillStyle=p.tox>.3?'#d9542b':'#c79a5b';ctx.beginPath();ctx.arc(ox,oy,u*.16,Math.PI,0);ctx.fill()}}
+ else if(p.type==='shell'){const a=clamp(-S.tide*1.4,0,1);if(a>0){ctx.globalAlpha=a;ctx.fillStyle='#d9c08c';ctx.beginPath();ctx.ellipse(px,py+u*.6,u*1.3,u*.6,0,0,7);ctx.fill();ctx.fillStyle='#f6efe2';const n=Math.round(p.stock/p.max*6);for(let k=0;k<n;k++){ctx.beginPath();ctx.arc(px+Math.cos(k*1.9)*u*.9,py+u*.6+Math.sin(k*1.9)*u*.35,u*.09,0,7);ctx.fill()}ctx.globalAlpha=1}}
+ else if(p.type==='fish'){const n=Math.max(0,Math.round(p.stock/10));ctx.fillStyle='rgba(16,60,80,.55)';for(let k=0;k<n;k++){const an=now/1400+k*1.7,ox=px+Math.cos(an)*u*(.6+k*.15),oy=py+Math.sin(an*1.3)*u*.5;ctx.beginPath();ctx.ellipse(ox,oy,u*.22,u*.09,an+Math.PI/2,0,7);ctx.fill()}}
+ else if(p.type==='rock'){ctx.fillStyle='#77716a';for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(px+(k-1)*u*.5,py+(k%2)*u*.3,u*.32,u*.24,0,0,7);ctx.fill()}}
+ else if(p.type==='fire'){ctx.fillStyle='#5b4030';ctx.fillRect(px-u*.45,py+u*.2,u*.9,u*.16);if(p.fuel>0){const fl=1+Math.sin(now/90)*.12+Math.sin(now/53)*.08,s=Math.min(1.2,.5+p.fuel/4);ctx.fillStyle='#ff9a3c';ctx.beginPath();ctx.moveTo(px-u*.35*s,py+u*.25);ctx.quadraticCurveTo(px,py-u*.9*s*fl,px+u*.35*s,py+u*.25);ctx.fill();ctx.fillStyle='#ffe066';ctx.beginPath();ctx.moveTo(px-u*.18*s,py+u*.25);ctx.quadraticCurveTo(px,py-u*.45*s*fl,px+u*.18*s,py+u*.25);ctx.fill()}else{ctx.fillStyle='#444';ctx.beginPath();ctx.arc(px,py+u*.15,u*.2,0,7);ctx.fill()}}
+ else if(p.type==='shelter'){const pr=p.done?1:Math.min(1,(p.have.wood/10+p.have.leaves/8+p.have.cord/2)/3*.6+p.work/180*.4);ctx.strokeStyle='#6b4a2b';ctx.lineWidth=Math.max(1.5,u*.12);ctx.beginPath();ctx.moveTo(px-u*.9,py+u*.5);ctx.lineTo(px,py-u*.8);ctx.lineTo(px+u*.9,py+u*.5);ctx.stroke();if(pr>.2){ctx.globalAlpha=p.done?1:.4+pr*.5;ctx.fillStyle='#4f8f3a';ctx.beginPath();ctx.moveTo(px-u*.9,py+u*.5);ctx.lineTo(px,py-u*.8);ctx.lineTo(px+u*.9*pr,py+u*.5-(1-pr)*u*1.3);ctx.closePath();ctx.fill();ctx.globalAlpha=1}}
+ else if(p.type==='record'){ctx.fillStyle='#8d8a84';ctx.beginPath();ctx.roundRect(px-u*.3,py-u*.55,u*.6,u*.95,u*.15);ctx.fill();ctx.strokeStyle='#5d5a55';ctx.lineWidth=1;for(let k=0;k<Math.min(4,p.texts.length);k++){ctx.beginPath();ctx.moveTo(px-u*.18,py-u*.35+k*u*.18);ctx.lineTo(px+u*.18,py-u*.35+k*u*.18);ctx.stroke()}}
+ else if(p.type==='stash'){ctx.fillStyle='#a4733d';ctx.fillRect(px-u*.45,py-u*.3,u*.9,u*.6);ctx.strokeStyle='#6b4a2b';ctx.strokeRect(px-u*.45,py-u*.3,u*.9,u*.6)}
+ ctx.restore();
+}
+function label(text,x,y,bg){ctx.font='700 '+Math.max(10,Math.round(ts*.75))+'px "Zen Kaku Gothic New",sans-serif';const w=ctx.measureText(text).width+8,h=Math.max(14,ts*.95);ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,h/2);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y+1)}
+function bubble(text,x,y){ctx.font='700 '+Math.max(11,Math.round(ts*.8))+'px "Zen Kaku Gothic New",sans-serif';const max=ts*14;let t=text;while(ctx.measureText(t).width>max&&t.length>4)t=t.slice(0,-2);if(t!==text)t+='…';const w=ctx.measureText(t).width+12,h=Math.max(18,ts*1.25);let bx=clamp(x-w/2,2,W*ts-w-2);ctx.fillStyle='rgba(255,255,255,.96)';ctx.beginPath();ctx.roundRect(bx,y-h,w,h,8);ctx.fill();ctx.beginPath();ctx.moveTo(x-4,y);ctx.lineTo(x+4,y);ctx.lineTo(x,y+6);ctx.fill();ctx.fillStyle='#10292e';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,bx+6,y-h/2+1)}
+function draw(now){
+ if(!S||!terr)return;const Wp=W*ts,Hp=H*ts;ctx.clearRect(0,0,Wp,Hp);ctx.drawImage(terr,0,0,Wp,Hp);
+ const low=clamp(-S.tide,0,1);if(low>0){ctx.fillStyle='rgba(236,213,159,'+(low*.45)+')';for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(S.tiles[idx(x,y)]!==T.SHAL)continue;let n=false;for(const[dx,dy]of DIRS8.slice(0,4))if(inb(x+dx,y+dy)&&S.tiles[idx(x+dx,y+dy)]===T.SAND)n=true;if(n)ctx.fillRect(x*ts,y*ts,ts,ts)}}
+ for(const p of S.places)drawPlace(p,now);
+ for(const a of S.agents){const px=(a.x+.5)*ts,py=(a.y+.5)*ts,u=ts*1.45;ctx.save();
+  if(a.dead||a.sleeping){ctx.fillStyle=a.dead?'#8a8f92':a.color;ctx.beginPath();ctx.ellipse(px,py+u*.2,u*.6,u*.25,0,0,7);ctx.fill();ctx.fillStyle=a.dead?'#b9bcbd':'#f3c9a5';ctx.beginPath();ctx.arc(px-u*.55,py+u*.1,u*.24,0,7);ctx.fill();if(a.sleeping){ctx.fillStyle='#fff';ctx.font='700 '+Math.round(u*.8)+'px sans-serif';ctx.fillText('z',px+u*.4,py-u*.4-Math.sin(now/400)*u*.15)}}
+  else{const bob=a.step&&a.step.action==='move'?Math.abs(Math.sin(now/120))*u*.12:0;ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(px,py+u*.55,u*.4,u*.13,0,0,7);ctx.fill();ctx.fillStyle=a.color;ctx.beginPath();ctx.roundRect(px-u*.32,py-u*.15-bob,u*.64,u*.68,u*.25);ctx.fill();ctx.fillStyle='#f3c9a5';ctx.beginPath();ctx.arc(px,py-u*.42-bob,u*.3,0,7);ctx.fill();if(a.wet>.4){ctx.fillStyle='#5bb8d0';ctx.beginPath();ctx.arc(px+u*.4,py-u*.55-bob,u*.1,0,7);ctx.fill()}if(sel===a.id){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,u*.95,0,7);ctx.stroke()}}
+  ctx.restore();
+  label(a.name,px,py+ts*1.6,a.dead?'#6b7275':'rgba(16,41,46,.8)');
+  const b=bubbles[a.id];if(a.thinking){const dots='・'.repeat(1+Math.floor(now/350)%3);bubble('考え中'+dots,px,py-ts*1.3)}else if(b&&b.until>now)bubble(b.text,px,py-ts*1.3);
+ }
+ // 夜と灯り
+ const L=sunL(),na=(1-L)*.62+(S.wx.rain?.12:0);
+ if(na>.02){const d=dark.getContext('2d');d.globalCompositeOperation='source-over';d.clearRect(0,0,Wp,Hp);d.fillStyle='rgba(6,14,38,'+na+')';d.fillRect(0,0,Wp,Hp);d.globalCompositeOperation='destination-out';for(const f of fires())if(f.fuel>0){const fx=(f.x+.5)*ts,fy=(f.y+.5)*ts,rr=ts*(3+Math.min(2.5,f.fuel))*(1+Math.sin(now/120)*.03);const gr=d.createRadialGradient(fx,fy,0,fx,fy,rr);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');d.fillStyle=gr;d.beginPath();d.arc(fx,fy,rr,0,7);d.fill()}ctx.drawImage(dark,0,0,Wp,Hp);
+  ctx.save();ctx.globalCompositeOperation='lighter';for(const f of fires())if(f.fuel>0){const fx=(f.x+.5)*ts,fy=(f.y+.5)*ts,rr=ts*2.2;const gr=ctx.createRadialGradient(fx,fy,0,fx,fy,rr);gr.addColorStop(0,'rgba(255,140,40,'+(.35*na+.05)+')');gr.addColorStop(1,'rgba(255,140,40,0)');ctx.fillStyle=gr;ctx.beginPath();ctx.arc(fx,fy,rr,0,7);ctx.fill()}ctx.restore()}
+ if(S.labels!==false){for(const p of S.places)if(['spring','fire','shelter','record','stash','beach','bamboo'].includes(p.type))label(p.name,(p.x+.5)*ts,(p.y+.5)*ts-ts*1.2,'rgba(11,89,102,.75)')}
+ if(S.wx.rain&&!reduced){ctx.strokeStyle='rgba(220,235,255,.45)';ctx.lineWidth=1;const n=Math.round(S.wx.rain*160),sl=S.wx.wind*.6;ctx.beginPath();for(let i=0;i<n;i++){const x=(Math.sin(i*91.7+now*.002*i%7)*.5+.5)*Wp,y=((i*37.3+now*.6)%Hp);ctx.moveTo(x,y);ctx.lineTo(x+sl,y+ts*.8)}ctx.stroke()}
+}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- 画面の情報 ---------- */
+const cardsEl=$('cards'),cardRefs=[];
+function buildCards(){cardsEl.innerHTML='';cardRefs.length=0;for(const a of S.agents){const c=document.createElement('div');c.className='card';c.innerHTML='<div class="top"><span class="dot" style="background:'+a.color+'"></span><b class="nm"></b><span class="mb"></span><span class="doing"></span></div><div class="th"></div><div class="bars">'+['満腹','水分','体温','体力','健康','気分'].map(n=>'<div><span>'+n+'</span> <b data-v></b><div class="bar"><i></i></div></div>').join('')+'</div><div class="chips"></div><div class="inv"></div><details><summary>判断の中身と最近の結果</summary><div class="src note"></div><ol class="pl"></ol><div class="hs note"></div></details>';c.addEventListener('click',e=>{if(e.target.closest('details'))return;sel=sel===a.id?null:a.id;updateUI(true)});cardsEl.appendChild(c);
+ cardRefs.push({c,nm:c.querySelector('.nm'),mb:c.querySelector('.mb'),doing:c.querySelector('.doing'),th:c.querySelector('.th'),vals:[...c.querySelectorAll('[data-v]')],bars:[...c.querySelectorAll('.bar i')],chips:c.querySelector('.chips'),inv:c.querySelector('.inv'),src:c.querySelector('.src'),pl:c.querySelector('.pl'),hs:c.querySelector('.hs')})}}
+function setBar(r,i,frac,text,col){r.bars[i].style.width=Math.round(clamp(frac,0,1)*100)+'%';r.bars[i].style.background=col;r.vals[i].textContent=text}
+const good=f=>f>.6?'#4caf6a':f>.3?'#f0b429':'#e5484d';
+function stepText(s){if(!s)return'';const parts=[ACTJ[s.action]||s.action];if(s.target)parts.push(String(s.target));if(s.item)parts.push(String(s.item));if(s.hours)parts.push(s.hours+'時間');if(s.text)parts.push('「'+String(s.text).slice(0,40)+'」');return parts.join('・')}
+function updateUI(force){
+ const now=performance.now();if(!force&&now-lastUI<250)return;lastUI=now;
+ const w=S.wx;$('ckDay').textContent=day()+'日目';const m=S.t%1440;$('ckTime').textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+ $('ckWx').textContent={clear:'晴れ',cloudy:'曇り',rain:'雨',storm:'嵐'}[w.st]+' '+w.temp.toFixed(1)+'℃';$('ckWind').textContent='風 '+w.wind.toFixed(0)+'m/s';$('ckTide').textContent='潮: '+(S.tide<-.25?'干潮':S.tide>.4?'満潮':'中');
+ S.agents.forEach((a,i)=>{const r=cardRefs[i];if(!r)return;r.c.classList.toggle('sel',sel===a.id);r.nm.textContent=a.name;r.mb.textContent=a.mbti;
+  r.doing.textContent=a.dead?'永眠（'+a.cause+'）':a.thinking?'考え中':a.sleeping?'睡眠中':a.step?(ACTJ[a.step.action]||a.step.action)+(a.step.label?'：'+a.step.label:''):'待機';
+  r.th.textContent=a.dead?'':a.thought||'…';
+  setBar(r,0,a.stomach/2200,Math.round(a.stomach)+'kcal',good(a.stomach/2200));
+  setBar(r,1,1-a.def/5,a.def<.05?'十分':'-'+a.def.toFixed(1)+'L',good(1-a.def/5));
+  const tf=clamp((a.core-33)/7,0,1);setBar(r,2,tf,a.core.toFixed(1)+'℃',a.core<35.5?'#3d8bfd':a.core<36.2?'#7fb7ff':a.core>38?'#e5484d':'#4caf6a');
+  setBar(r,3,1-a.fatigue/100,Math.round(100-a.fatigue)+'',good(1-a.fatigue/100));
+  setBar(r,4,a.health/100,Math.round(a.health)+'',good(a.health/100));
+  setBar(r,5,a.mood/100,Math.round(a.mood)+'',good(a.mood/100));
+  const ch=[];if(a.wet>.5)ch.push('ずぶ濡れ');else if(a.wet>.15)ch.push('湿っている');if(a.core<36.2&&!a.dead)ch.push('震え');for(const il of a.ill)if(il.on<=S.t)ch.push(il.type==='poison'?'中毒':'下痢');if(a.injury>S.t)ch.push('けが');if(fireNear(a,2.6))ch.push('焚き火で暖かい');if(shelterNear(a))ch.push('シェルター内');if(!a.dead&&(a.sleeping||(a.step&&a.step.cls==='rest'))&&huddle(a))ch.push('身を寄せ合っている');
+  r.chips.innerHTML=ch.map(c=>'<span class="chip">'+esc(c)+'</span>').join('');
+  r.inv.textContent='持ち物：'+(Object.entries(a.inv).map(([k,c])=>IT[k].n+c.q).join('、')||'なし')+'　（'+weight(a).toFixed(1)+'/'+cap(a)+'kg）';
+  r.src.textContent=a.src?'判断：'+a.src+(a.memo.length?'　メモ：'+a.memo.slice(-2).join(' / '):''):'';
+  r.pl.innerHTML=a.lastPlan.map(s=>'<li>'+esc(stepText(s))+'</li>').join('');
+  r.hs.innerHTML=a.hist.slice(-4).reverse().map(h=>(h.ok?'○ ':'× ')+esc(h.act+'：'+h.msg)).join('<br>');
+ });
+ const th=S.agents.filter(a=>a.thinking).map(a=>a.name);const tk=$('think');tk.style.display=th.length&&S.running?'block':'none';tk.textContent=th.join('・')+'が考えています（その間、島の時間は止まります）';
+ if(logDirty)renderLog();if(tlDirty)renderTl();if(recDirty)renderRec();if(!$('pLab').hidden)renderLab();
+}
+let recDirty=true;
+function renderLog(){logDirty=false;const el=$('pLog');if(el.hidden)return;el.innerHTML=S.log.slice(-200).reverse().map(e=>{const a=S.agents[e.who];return'<div class="'+e.kind+'"><span class="tm">'+tstr(e.t)+'</span>'+(a?'<span class="dot" style="background:'+a.color+';width:9px;height:9px;margin-inline-end:4px"></span>':'')+esc(e.text)+'</div>'}).join('')}
+function renderTl(){tlDirty=false;$('tlList').innerHTML=S.msl.length?S.msl.map(m=>'<li><b>'+tstr(m.t)+'</b><span>'+esc(m.text)+'</span></li>').join(''):'<li><b>まだ</b><span>最初の火、最初の道具、最初のルール…。文明の一歩目がここに記録されていく。</span></li>'}
+function renderRec(){recDirty=false;const rs=S.places.filter(p=>p.type==='record');$('pRec').innerHTML=rs.length?rs.map(p=>'<h3 style="margin:4px 0">'+esc(p.name)+'</h3>'+(p.texts.length?'<ul>'+p.texts.map(x=>'<li><b>'+esc(x.who)+'</b>（'+tstr(x.t)+'）：'+esc(x.text)+'</li>').join('')+'</ul>':'<p class="note">まだ何も刻まれていない</p>')).join(''):'<p class="note">まだ記録石はない。誰かが石を置いて言葉を刻むと、ここに表示される。ルールや約束が生まれる場所。</p>'}
+function renderLab(){$('labRows').innerHTML=S.agents.map(a=>{const tot=CATS.reduce((s,[k])=>s+(a.work[k]||0),0)||1;return'<div class="row"><b style="color:'+a.color+'">'+esc(a.name)+'</b><div class="stk">'+CATS.map(([k,,c])=>'<i style="width:'+((a.work[k]||0)/tot*100).toFixed(1)+'%;background:'+c+'" title="'+k+'"></i>').join('')+'</div></div>'}).join('')+'<p class="note">それぞれが時間を何に使ってきたか。役割が分かれていくと、色の偏りが人によって違ってくる。</p>';$('labLeg').innerHTML=CATS.map(([,n,c])=>'<span style="--c:'+c+'">'+n+'</span>').join('')}
+
+/* ---------- ループ ---------- */
+let acc=0,lastT=performance.now();
+function frame(now){
+ const dt=Math.min(250,now-lastT);lastT=now;
+ if(S&&S.running&&S.started){const waiting=S.agents.some(a=>a.thinking);if(!waiting){acc+=dt/100*S.speed;let n=0;while(acc>=1&&n<200){acc-=1;n++;worldTick();for(const a of S.agents)agentTick(a);if(S.agents.some(a=>a.thinking))break}if(acc>5)acc=0}else acc=0;
+  if(S.agents.every(a=>a.dead)&&!S.over){S.over=true;S.running=false;addLog(null,'島に生きている人はいなくなった。'+tstr(S.t)+'','ms');syncCtrl()}}
+ draw(now);if(S)updateUI();requestAnimationFrame(frame);
+}
+
+/* ---------- 操作 ---------- */
+function syncCtrl(){$('bPlay').textContent=S&&S.running?'一時停止':'再開';for(const[id,v]of[['bS1',1],['bS3',3],['bS10',10]])$(id).classList.toggle('on',S&&S.speed===v)}
+$('bPlay').onclick=()=>{if(!S||!S.started)return;S.running=!S.running;syncCtrl()};
+for(const[id,v]of[['bS1',1],['bS3',3],['bS10',10]])$(id).onclick=()=>{if(S){S.speed=v;syncCtrl()}};
+$('bSet').onclick=()=>{if(S){S.running=false;syncCtrl()}openOv()};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==b.dataset.p);logDirty=tlDirty=recDirty=true;updateUI(true)});
+function whoRows(list){$('whoRows').innerHTML=list.map((p,i)=>'<div class="who"><span class="dot" style="background:'+COLORS[i]+'"></span><input id="wn'+i+'" maxlength="8" aria-label="名前'+(i+1)+'" value="'+esc(p.name)+'"><select id="wm'+i+'" aria-label="性格'+(i+1)+'">'+Object.keys(MB).map(k=>'<option value="'+k+'"'+(k===p.mbti?' selected':'')+'>'+k+'　'+MB[k].split('。')[0]+'</option>').join('')+'</select></div>').join('')}
+function syncMode(){const ok=!!sample;$('mC').disabled=!ok;$('mCnote').textContent=sampleState==='wait'?'確認中…':ok?'あなたのClaudeプランの利用枠を使って、3人それぞれがClaudeとして考える（1回の判断ごとに利用枠を少し使う）':sampleState==='denied'?'Claudeの利用が許可されなかった':'この画面からはClaudeを呼べないため、簡易AIで動く（claude.ai上で開くとClaudeが使える）';if(!ok&&$('mC').checked)$('mS').checked=true;if(ok&&!modeTouched&&!(S&&S.started))$('mC').checked=true;if(!$('mC').checked&&!$('mS').checked)(ok?$('mC'):$('mS')).checked=true}
+let modeTouched=false;$('mC').onchange=$('mS').onchange=()=>{modeTouched=true};
+function openOv(){$('ov').style.display='flex';$('bGo').textContent=S&&S.started?'この島で最初からやり直す':'上陸する';whoRows(S?S.agents.map(a=>({name:a.name,mbti:a.mbti})):DEF);$('seed').value=S?S.seed:ri(1,99999);$('tier').value=S?S.tier:'quick';if(S&&S.started){(S.mode==='claude'&&sample?$('mC'):$('mS')).checked=true;let c=$('bClose');if(!c){c=document.createElement('button');c.id='bClose';c.textContent='続きを見る（設定だけ反映）';c.style.width='100%';c.style.marginTop='8px';$('bGo').after(c);c.onclick=()=>{S.mode=$('mC').checked?'claude':'simple';S.tier=$('tier').value;$('ov').style.display='none';S.running=true;syncCtrl()}}c.hidden=false}syncMode()}
+function readWho(){return[0,1,2].map(i=>({name:($('wn'+i).value||DEF[i].name).trim().slice(0,8)||DEF[i].name,mbti:$('wm'+i).value}))}
+$('bNew').onclick=()=>{const s=ri(1,99999);$('seed').value=s;newGame(s,readWho());buildCards();updateUI(true)};
+$('seed').onchange=()=>{const s=Math.abs(parseInt($('seed').value))||1;newGame(s,readWho());buildCards();updateUI(true)};
+$('bGo').onclick=()=>{const who=readWho(),seed=Math.abs(parseInt($('seed').value))||1;newGame(seed,who);S.mode=$('mC').checked&&sample?'claude':'simple';S.tier=$('tier').value;S.started=true;S.running=true;$('ov').style.display='none';buildCards();
+ addLog(null,'頭脳：'+(S.mode==='claude'?'Claude（'+$('tier').selectedOptions[0].text+'）':'簡易AI'),'sys');syncCtrl();updateUI(true)};
+cv.addEventListener('click',e=>{if(!S)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W-.5,y=(e.clientY-r.top)/r.height*H-.5;let best=null,bd=1.6;for(const a of S.agents){const d=Math.hypot(a.x-x,a.y-y);if(d<bd){bd=d;best=a.id}}sel=best;updateUI(true)});
+cv.addEventListener('mousemove',e=>{if(!S)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W-.5,y=(e.clientY-r.top)/r.height*H-.5,tip=$('tip');let p=null,bd=1.4;for(const q2 of S.places){const d=Math.hypot(q2.x-x,q2.y-y);if(d<bd){bd=d;p=q2}}
+ if(p){const fake={x:p.x,y:p.y};tip.textContent=p.name+'\n'+placeInfo(p,fake)+(p.type==='record'&&p.texts.length?'\n「'+p.texts[p.texts.length-1].text+'」':'');tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+12,r.width-200)+'px';tip.style.top=(e.clientY-r.top+12)+'px'}else{const t=S.tiles[idx(clamp(Math.round(x),0,W-1),clamp(Math.round(y),0,H-1))];tip.textContent=TNAME[t];tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+12,r.width-120)+'px';tip.style.top=(e.clientY-r.top+12)+'px'}});
+cv.addEventListener('mouseleave',()=>$('tip').style.display='none');
+new ResizeObserver(()=>{if(S){buildTerrain()}}).observe($('stage'));
+
+/* ---------- 起動 ---------- */
+function start(data){
+ if(data&&data.S&&data.S.v===1){S=data.S;for(const a of S.agents){a.thinking=false}buildTerrain();buildCards();if(S.started)$('ov').style.display='none';else openOv()}
+ else{newGame(ri(1,99999),DEF);buildCards();openOv()}
+ syncCtrl();updateUI(true);requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+(async()=>{try{sample=window.claude?.use?await window.claude.use('sample'):null}catch(e){sample=null}sampleState=sample?'ok':'none';if($('ov').style.display!=='none')syncMode()})();
+}
+</script>
+</body>
+</html>
