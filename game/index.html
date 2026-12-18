@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#3b8fd9">
 <title>まるっこ王国</title>
+<meta name="claude:search" content="まるっこい国民たちが自分で暮らす小さな島を、統治者として育てるリアルタイムの箱庭ゲーム。建物の設計図を置き、法律を決めると、国民が材料を集めて家を建て、子どもが生まれて国が育つ。斜め上から見下ろすかわいいクォータービューで、昼と夜、季節がめぐる。村づくり・国づくりシミュレーション。">
 <style>
 :root{
   --ink:#4a3b2a; --sub:#8a7660; --accent:#ff8a3d; --accent-d:#e06d22;
@@ -231,6 +232,11 @@ const SEASON_DAYS = 5;
 const AGE_DAYS = 3;            // 3日で1さい
 const ADULT = 7;
 const SAVE_KEY = 'marukko-save-v1';
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { } },
+};
 const SEASONS = [['🌸', '春'], ['🌻', '夏'], ['🍁', '秋'], ['⛄', '冬']];
 const RES_ICON = { food: '🍎', wood: '🪵', stone: '🪨' };
 const RES_NAME = { food: '食べ物', wood: '木', stone: '石' };
@@ -1550,7 +1556,7 @@ function renderSheet() {
       <div class="btns"><button class="btn pri" id="mSave">💾 いまセーブする</button><button class="btn danger" id="mReset">🔄 はじめからやり直す</button></div><p class="note" style="margin-top:14px">まるっこ王国 v0.1「ちいさな集落」</p>`;
     $('#mRename').onclick = () => ask('国の新しい名前は？', S.name, v => { if (v) { S.name = v.slice(0, 14); renderSheet(); toast(`👑 国の名前が「${S.name}」になった！`); log(`👑 国の名前が「${S.name}」になった`); } });
     $('#mSave').onclick = () => { save(); toast('💾 セーブしたよ'); };
-    $('#mReset').onclick = () => confirmBox('いまの国は消えてしまうよ。本当にはじめからやり直す？', () => { localStorage.removeItem(SAVE_KEY); location.reload(); });
+    $('#mReset').onclick = () => confirmBox('いまの国は消えてしまうよ。本当にはじめからやり直す？', () => { store.del(SAVE_KEY); location.reload(); });
   }
 }
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -1667,11 +1673,11 @@ function save() {
       buildings: buildings.map(b => ({ id: b.id, type: b.type, x: b.x, y: b.y, built: b.built, progress: b.progress, delivered: b.delivered })),
       citizens: citizens.map(c => ({ id: c.id, name: c.name, shape: c.shape, color: c.color, x: +c.x.toFixed(2), y: +c.y.toFixed(2), age: c.age, life: c.life, pref: c.pref, job: c.job, hunger: c.hunger | 0, energy: c.energy | 0, happy: c.happy | 0, home: c.home, partyDay: c.partyDay, partyBuff: c.partyBuff | 0, unhappyT: c.unhappyT | 0 })),
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    store.set(SAVE_KEY, JSON.stringify(data));
   } catch (e) { console.warn('save failed', e); }
 }
 function load() {
-  const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false;
+  const raw = store.get(SAVE_KEY); if (!raw) return false;
   try {
     const d = JSON.parse(raw);
     S = { v: 1, name: d.name, seed: d.seed, day: d.day, tod: d.tod, nextId: d.nextId, res: d.res, laws: d.laws || {}, log: d.log || [], hint: d.hint || 0, hintMin: !!d.hintMin, joy: d.joy || 0, born: d.born || 0, peak: d.peak || 0 };
@@ -1752,10 +1758,10 @@ function startGame() {
 }
 $('#btnNew').onclick = () => {
   const go = () => { newGame($('#nameIn').value.trim().slice(0, 14) || 'まるっこ王国'); save(); startGame(); toast(`👑 ${S.name}のはじまり！`, true); };
-  if (localStorage.getItem(SAVE_KEY)) confirmBox('前の国のデータは消えてしまうよ。新しい国をはじめる？', go); else go();
+  if (store.get(SAVE_KEY)) confirmBox('前の国のデータは消えてしまうよ。新しい国をはじめる？', go); else go();
 };
 $('#btnCont').onclick = () => { if (load()) { startGame(); toast(`おかえりなさい！ ${S.name}`, true); } else toast('データを読み込めなかったよ'); };
-if (localStorage.getItem(SAVE_KEY)) { $('#btnCont').style.display = 'block'; try { $('#nameIn').value = JSON.parse(localStorage.getItem(SAVE_KEY)).name || 'まるっこ王国'; } catch (e) { } }
+if (store.get(SAVE_KEY)) { $('#btnCont').style.display = 'block'; try { $('#nameIn').value = JSON.parse(store.get(SAVE_KEY)).name || 'まるっこ王国'; } catch (e) { } }
 resize();
 requestAnimationFrame(frame);
 
