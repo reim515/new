@@ -1,0 +1,1766 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#3b8fd9">
+<title>まるっこ王国</title>
+<style>
+:root{
+  --ink:#4a3b2a; --sub:#8a7660; --accent:#ff8a3d; --accent-d:#e06d22;
+  --panel:#fffdf7; --line:#f0e3cc; --good:#3fae4a; --bad:#e2553f;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;overflow:hidden;background:#3b8fd9;
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  color:var(--ink);user-select:none;-webkit-user-select:none;}
+button{font-family:inherit;color:inherit;cursor:pointer;}
+#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(8px + var(--safe-t)) 8px 0;pointer-events:none;
+  display:flex;flex-direction:column;gap:6px;align-items:flex-start;z-index:5;}
+.row{display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;}
+.chip{pointer-events:auto;background:rgba(255,253,247,.94);border-radius:999px;padding:5px 11px;
+  font-size:14px;box-shadow:0 2px 0 rgba(74,59,42,.12),0 4px 12px rgba(0,0,0,.08);white-space:nowrap;display:flex;align-items:center;gap:4px;}
+.chip b{font-size:15px;}
+.chip small{color:var(--sub);font-size:11px;}
+.chip.full b{color:var(--bad);}
+.speed{pointer-events:auto;display:flex;background:rgba(255,253,247,.94);border-radius:999px;padding:3px;
+  box-shadow:0 2px 0 rgba(74,59,42,.12),0 4px 12px rgba(0,0,0,.08);}
+.speed button{border:0;background:transparent;border-radius:999px;font-size:13px;padding:4px 9px;min-width:34px;}
+.speed button.on{background:var(--accent);color:#fff;}
+
+/* ---------- hint ---------- */
+#hint{position:fixed;right:8px;top:calc(8px + var(--safe-t));z-index:5;max-width:230px;background:rgba(255,253,247,.96);
+  border-radius:14px;padding:9px 12px;font-size:13px;box-shadow:0 2px 0 rgba(74,59,42,.12),0 4px 14px rgba(0,0,0,.1);display:none;}
+#hint .t{font-size:11px;color:var(--sub);margin-bottom:2px;display:flex;justify-content:space-between;gap:8px;}
+#hint .t button{border:0;background:none;color:var(--sub);font-size:12px;padding:0;}
+#hint.min .b{display:none;}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(92px + var(--safe-t));z-index:6;display:flex;flex-direction:column;
+  align-items:center;gap:6px;pointer-events:none;width:min(92vw,440px);}
+.toast{background:rgba(74,59,42,.88);color:#fff;border-radius:999px;padding:7px 16px;font-size:14px;
+  animation:tin .25s ease-out;transition:opacity .4s, transform .4s;text-align:center;}
+.toast.big{background:var(--accent);font-size:16px;padding:10px 20px;}
+@keyframes tin{from{opacity:0;transform:translateY(-8px) scale(.95)}to{opacity:1;transform:none}}
+
+/* ---------- bottom nav ---------- */
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--safe-b));z-index:5;display:flex;gap:4px;
+  background:rgba(255,253,247,.96);border-radius:22px;padding:6px;box-shadow:0 3px 0 rgba(74,59,42,.14),0 6px 20px rgba(0,0,0,.14);}
+#nav button{border:0;background:transparent;border-radius:16px;padding:6px 10px;min-width:58px;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;}
+#nav button span{font-size:22px;line-height:1.1;}
+#nav button.on{background:#ffe7d3;}
+
+/* ---------- sheet ---------- */
+#sheet{position:fixed;left:50%;bottom:0;width:min(560px,100%);transform:translate(-50%,105%);z-index:8;background:var(--panel);
+  border-radius:22px 22px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,.18);max-height:72vh;display:flex;flex-direction:column;
+  transition:transform .25s ease;padding-bottom:var(--safe-b);}
+#sheet.open{transform:translate(-50%,0);}
+#sheetHead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;}
+#sheetHead h2{margin:0;font-size:18px;}
+#sheetHead button{border:0;background:#f3ead9;border-radius:999px;width:34px;height:34px;font-size:16px;}
+#sheetBody{overflow-y:auto;padding:0 14px 18px;-webkit-overflow-scrolling:touch;}
+.note{font-size:12px;color:var(--sub);margin:2px 2px 10px;line-height:1.5;}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+.card{border:2px solid var(--line);background:#fff;border-radius:16px;padding:10px;text-align:left;display:flex;flex-direction:column;gap:4px;}
+.card:active{transform:scale(.97);}
+.card .ic{font-size:30px;}
+.card .nm{font-weight:bold;font-size:15px;}
+.card .cost{font-size:13px;}
+.card .cost .lack{color:var(--bad);}
+.card .ds{font-size:11.5px;color:var(--sub);line-height:1.45;}
+
+.law{border:2px solid var(--line);background:#fff;border-radius:16px;padding:12px;margin-bottom:10px;display:flex;gap:10px;align-items:flex-start;}
+.law.on{border-color:var(--accent);background:#fff7ef;}
+.law .ic{font-size:28px;}
+.law .bd{flex:1;}
+.law .nm{font-weight:bold;font-size:15px;margin-bottom:3px;}
+.law .ds{font-size:12px;color:var(--sub);margin-bottom:5px;line-height:1.45;}
+.tag{display:inline-block;font-size:11px;border-radius:999px;padding:2px 8px;margin:2px 3px 0 0;}
+.tag.g{background:#e3f5e1;color:#2d7f35;} .tag.b{background:#fde5e0;color:#b2402c;}
+.sw{width:52px;height:30px;border-radius:999px;border:0;background:#e2d6c2;position:relative;flex-shrink:0;transition:background .2s;}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .2s;}
+.sw.on{background:var(--accent);} .sw.on::after{left:25px;}
+
+.list .it{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line);}
+.list .it:last-child{border-bottom:0;}
+.list .it canvas{flex-shrink:0;}
+.list .it .nm{font-weight:bold;font-size:14px;}
+.list .it .sb{font-size:12px;color:var(--sub);}
+.list .it .face{margin-left:auto;font-size:20px;}
+.logit{font-size:13px;padding:6px 2px;border-bottom:1px dashed var(--line);display:flex;gap:8px;}
+.logit .d{color:var(--sub);font-size:11px;white-space:nowrap;padding-top:2px;}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+.stat{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px;text-align:center;}
+.stat .v{font-size:18px;font-weight:bold;} .stat .l{font-size:11px;color:var(--sub);}
+
+/* ---------- info card ---------- */
+#info{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + var(--safe-b));z-index:6;width:min(420px,94vw);
+  background:var(--panel);border-radius:18px;box-shadow:0 4px 0 rgba(74,59,42,.12),0 8px 26px rgba(0,0,0,.16);padding:12px 14px;display:none;
+  max-height:52vh;overflow-y:auto;}
+#info .top{display:flex;gap:10px;align-items:center;}
+#info .top .nm{font-weight:bold;font-size:17px;display:flex;align-items:center;gap:6px;}
+#info .top .sb{font-size:12px;color:var(--sub);}
+#info .x{margin-left:auto;border:0;background:#f3ead9;border-radius:999px;width:30px;height:30px;flex-shrink:0;}
+.bar{height:9px;background:#f0e6d6;border-radius:999px;overflow:hidden;flex:1;}
+.bar i{display:block;height:100%;border-radius:999px;}
+.brow{display:flex;align-items:center;gap:8px;font-size:12px;margin-top:6px;}
+.brow .l{width:58px;color:var(--sub);}
+.reasons{font-size:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;}
+.jobs{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;}
+.jobs button,.btn{border:2px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;font-size:12.5px;}
+.jobs button.on{border-color:var(--accent);background:#fff1e4;font-weight:bold;}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:bold;}
+.btn.danger{color:var(--bad);}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
+.doing{font-size:13px;margin-top:6px;background:#fff4e6;border-radius:10px;padding:5px 9px;}
+
+/* ---------- placing bar ---------- */
+#placeBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + var(--safe-b));z-index:6;background:rgba(74,59,42,.92);color:#fff;
+  border-radius:999px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:10px;font-size:14px;white-space:nowrap;}
+#placeBar button{border:0;background:#fff;color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:bold;}
+
+/* ---------- title ---------- */
+#title{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(#bfe6ff,#e9f7ff 60%,#fff6e6);}
+#titleCv{position:absolute;inset:0;width:100%;height:100%;}
+#titleBox{position:relative;text-align:center;padding:20px;}
+#titleBox h1{font-size:clamp(40px,11vw,72px);margin:0;color:var(--accent);letter-spacing:.04em;
+  text-shadow:0 3px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 7px 0 rgba(224,109,34,.35);}
+#titleBox p{margin:10px 0 24px;color:var(--sub);font-size:14px;}
+#titleBox label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px;}
+#titleBox input{font-family:inherit;font-size:18px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);text-align:center;width:min(280px,80vw);
+  background:#fff;color:var(--ink);}
+#titleBox .tb{display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:18px;}
+#titleBox .tb button{font-size:18px;padding:12px 34px;border-radius:999px;border:0;min-width:220px;font-weight:bold;
+  box-shadow:0 4px 0 rgba(0,0,0,.15);}
+#btnNew{background:var(--accent);color:#fff;}
+#btnCont{background:#fff;color:var(--ink);}
+.ver{position:absolute;bottom:calc(10px + var(--safe-b));left:0;right:0;text-align:center;font-size:11px;color:var(--sub);}
+
+#modal{position:fixed;inset:0;z-index:30;background:rgba(40,30,20,.45);display:none;align-items:center;justify-content:center;}
+#modal .box{background:var(--panel);border-radius:20px;padding:20px;width:min(360px,90vw);text-align:center;}
+#modal .box p{margin:0 0 14px;font-size:15px;line-height:1.6;}
+#modal input{font-family:inherit;font-size:16px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);width:100%;margin-bottom:14px;text-align:center;color:var(--ink);}
+
+@media (max-width:420px){
+  #hud{padding-left:6px;padding-right:6px;gap:4px;} .row{gap:4px;}
+  .chip{font-size:11.5px;padding:4px 7px;gap:2px;} .chip b{font-size:13px;} .chip small{font-size:9.5px;}
+  .speed button{padding:3px 7px;min-width:30px;}
+  #nav{gap:0;padding:5px;} #nav button{min-width:0;padding:5px 9px;font-size:10.5px;}
+  .toast{font-size:12.5px;padding:6px 12px;} .toast.big{font-size:14px;padding:8px 16px;}
+  #hint{top:auto;bottom:calc(86px + var(--safe-b));right:8px;max-width:200px;}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="row">
+    <div class="chip" id="cPop" title="人口 / 住める人数">👥 <b>0</b><small>/0</small></div>
+    <div class="chip" id="cFood" title="食べ物">🍎 <b>0</b><small>/0</small></div>
+    <div class="chip" id="cWood" title="木">🪵 <b>0</b><small>/0</small></div>
+    <div class="chip" id="cStone" title="石">🪨 <b>0</b><small>/0</small></div>
+    <div class="chip" id="cJoy" title="みんなの幸福度">😊 <b>0</b><small>%</small></div>
+  </div>
+  <div class="row">
+    <div class="chip" id="cEra">🏕 集落時代</div>
+    <div class="chip" id="cTime">☀️ 春 1日目</div>
+    <div class="speed" id="speed">
+      <button data-s="0" title="一時停止 (Space)">⏸</button>
+      <button data-s="1" class="on" title="ふつう (1)">▶</button>
+      <button data-s="2" title="はやい (2)">⏩</button>
+      <button data-s="4" title="とてもはやい (3)">⏭</button>
+    </div>
+  </div>
+</div>
+
+<div id="hint"><div class="t"><span>📝 やることメモ</span><button id="hintMin">ー</button></div><div class="b" id="hintBody"></div></div>
+<div id="toasts"></div>
+
+<div id="info"></div>
+<div id="placeBar"><span id="placeText">置きたい場所をタップ</span><button id="placeCancel">やめる</button></div>
+
+<div id="nav">
+  <button data-p="build"><span>🏗</span>建てる</button>
+  <button data-p="laws"><span>📜</span>法律</button>
+  <button data-p="people"><span>👥</span>国民</button>
+  <button data-p="log"><span>📖</span>できごと</button>
+  <button data-p="menu"><span>⚙️</span>メニュー</button>
+</div>
+
+<div id="sheet"><div id="sheetHead"><h2 id="sheetTitle"></h2><button id="sheetClose">✕</button></div><div id="sheetBody"></div></div>
+
+<div id="modal"><div class="box"><p id="modalText"></p><input id="modalInput" style="display:none"><div class="btns" style="justify-content:center" id="modalBtns"></div></div></div>
+
+<div id="title">
+  <canvas id="titleCv"></canvas>
+  <div id="titleBox">
+    <h1>まるっこ王国</h1>
+    <p>ちいさな集落から、あなたの国をそだてよう</p>
+    <label for="nameIn">国の名前</label>
+    <input id="nameIn" maxlength="14" value="まるっこ王国">
+    <div class="tb">
+      <button id="btnNew">はじめる</button>
+      <button id="btnCont" style="display:none">つづきから</button>
+    </div>
+  </div>
+  <div class="ver">v0.1 ちいさな集落</div>
+</div>
+
+<script>
+'use strict';
+/* =========================================================
+   まるっこ王国 v0.1
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const cv = $('#game'), ctx = cv.getContext('2d');
+const lc = document.createElement('canvas'), lctx = lc.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+/* ---------- constants ---------- */
+const N = 48, TW = 64, TH = 32, HW = TW / 2, HH = TH / 2;
+const DEEP = 0, SHALLOW = 1, SAND = 2, GRASS = 3, FOREST = 4;
+const DAY_LEN = 60;            // 1日 = 60秒（等速）
+const SEASON_DAYS = 5;
+const AGE_DAYS = 3;            // 3日で1さい
+const ADULT = 7;
+const SAVE_KEY = 'marukko-save-v1';
+const SEASONS = [['🌸', '春'], ['🌻', '夏'], ['🍁', '秋'], ['⛄', '冬']];
+const RES_ICON = { food: '🍎', wood: '🪵', stone: '🪨' };
+const RES_NAME = { food: '食べ物', wood: '木', stone: '石' };
+const JOBS = {
+  auto: { name: 'おまかせ', icon: '✨' },
+  food: { name: '採集', icon: '🍓' },
+  wood: { name: '木こり', icon: '🪓' },
+  stone: { name: '石切り', icon: '⛏' },
+  build: { name: '大工', icon: '🔨' },
+};
+const GATHER = {
+  food: { obj: 'bush', time: 2.5, carry: 3 },
+  wood: { obj: 'tree', time: 4, carry: 3 },
+  stone: { obj: 'rock', time: 5, carry: 2 },
+};
+const BUILD = {
+  hut: { name: 'わらの家', icon: '🛖', cost: { wood: 10 }, work: 12, cap: 3,
+    desc: '3人まで住める。家がある国民はうれしい。家に空きがあると赤ちゃんが生まれる。' },
+  storage: { name: '置き場', icon: '📦', cost: { wood: 8, stone: 4 }, work: 10, store: 100,
+    desc: '食べ物・木・石を置ける量が100ずつ増える。近くにあると運ぶのが楽になる。' },
+  campfire: { name: 'たき火', icon: '🔥', cost: { wood: 5, stone: 3 }, work: 6, store: 50,
+    desc: '夜を明るくして、近くの国民がほっこりする。物も少し置ける。家がない子はここで寝る。' },
+  flower: { name: '花だん', icon: '🌷', cost: { wood: 1, stone: 2 }, work: 4,
+    desc: '近くにいる国民が少しうれしくなる。好きなだけ国をかざろう。' },
+};
+const LAWS = [
+  { id: 'share', name: '食べ物はみんなで分け合う', icon: '🤝', ex: 'workfirst',
+    desc: '食べ物をみんなで分ける。おなかがすく前に早めに食べるようになる。',
+    good: ['幸福 +8'], bad: ['作業スピード -10%', '食べる量が増える'], react: ['やったー！', 'やさしい国だね', 'うれしいな'] },
+  { id: 'workfirst', name: '働かざる者食うべからず', icon: '💪', ex: 'share',
+    desc: 'しっかり働く国にする。みんなの作業が速くなる。',
+    good: ['作業スピード +20%'], bad: ['幸福 -10'], react: ['えー…', 'がんばるぞ！', 'きびしいなぁ'] },
+  { id: 'early', name: '夜は早く寝よう', icon: '🌙',
+    desc: '夜7時になったらみんな寝る。（ふだんは夜9時）',
+    good: ['げんきが回復しやすい', '幸福 +3'], bad: ['働く時間が減る'], react: ['ふぁ〜', 'ねむねむ'] },
+  { id: 'party', name: '夕方はたき火でおどろう', icon: '💃',
+    desc: '毎日夕方6時から、たき火のまわりでみんなでおどる。',
+    good: ['おどると1日 幸福 +10'], bad: ['働く時間が減る'], react: ['♪♪♪', 'おどるのすき！', 'たのしみ〜'] },
+  { id: 'kids', name: 'こどもは国のたから', icon: '👶',
+    desc: '国みんなで子育てを応援する。',
+    good: ['赤ちゃんが生まれやすい', '幸福 +2（こどもは +6）'], bad: ['大人の作業スピード -5%'], react: ['かわいいね', 'にぎやかになるね'] },
+];
+const COLORS = ['#4aa3ff', '#ffc93c', '#ff6fb5', '#7ed957', '#b07cff', '#ff8a3d', '#3dd6c8', '#ff5c6c', '#6c8cff', '#a3e048'];
+const SHAPES = ['maru', 'shizuku', 'onigiri', 'shikaku', 'kumo'];
+const SYL = ['ぽ', 'む', 'ぴ', 'こ', 'ろ', 'た', 'ぬ', 'も', 'ぷ', 'り', 'な', 'ま', 'る', 'す', 'け', 'ち', 'ほ', 'ふ', 'に', 'わ', 'ぺ', 'の', 'き', 'ゆ', 'ら', 'て', 'み', 'く'];
+const TAILS = ['', '', '', 'ん', 'ち', 'ー', 'すけ', 'こ', 'まる'];
+
+/* ---------- utils ---------- */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rand = Math.random;
+const rr = (a, b) => a + rand() * (b - a);
+const pick = a => a[(rand() * a.length) | 0];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+function makeNoise(seed) {
+  const r = mulberry32(seed), S = 256, p = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) p[i] = r();
+  return (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const g = (a, b) => p[(a & 255) * S + (b & 255)];
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = g(xi, yi), b = g(xi + 1, yi), c = g(xi, yi + 1), d = g(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+}
+function fbm(n, x, y, o = 4) { let s = 0, a = 1, f = 1, t = 0; for (let i = 0; i < o; i++) { s += n(x * f, y * f) * a; t += a; a *= .5; f *= 2; } return s / t; }
+const idx = (x, y) => y * N + x;
+const inMap = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+
+/* ---------- state ---------- */
+let S = null;               // 保存されるゲーム状態
+let tiles, objs, reach, tseed, tcol; // 地形
+let citizens = [], buildings = [];
+let particles = [];
+let speed = 1, running = false;
+let cam = { x: 0, y: 0, zoom: 1 }, follow = null;
+let selected = null;        // {kind:'c'|'b', id}
+let placing = null, hoverTile = null;
+let simTime = 0, realTime = 0;
+let moodAcc = 0, jobAcc = 0, regrowAcc = 0, smokeAcc = 0, saveAcc = 0, thoughtAcc = 0;
+
+function newState(name) {
+  return {
+    v: 1, name, seed: (rand() * 1e9) | 0, day: 1, tod: 0.1, nextId: 1,
+    res: { food: 30, wood: 20, stone: 6 }, laws: {}, log: [], hint: 0, hintMin: false, joy: 0, born: 0, peak: 0,
+  };
+}
+
+/* ---------- map generation ---------- */
+function genMap(seed) {
+  const n1 = makeNoise(seed), n2 = makeNoise(seed + 101), n3 = makeNoise(seed + 202), r = mulberry32(seed + 303);
+  tiles = new Uint8Array(N * N); objs = new Array(N * N).fill(null);
+  const c = N / 2;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = (x - c) / c, dy = (y - c) / c, d2 = dx * dx + dy * dy;
+    const e = fbm(n1, x / 9, y / 9) - d2 * 0.95 + 0.27;
+    let t = e < 0.06 ? DEEP : e < 0.15 ? SHALLOW : e < 0.2 ? SAND : GRASS;
+    if (Math.hypot(x - c, y - c) < 3.5) t = GRASS;
+    if (t === GRASS && fbm(n2, x / 7, y / 7) > 0.53) t = FOREST;
+    tiles[idx(x, y)] = t;
+  }
+  const isGrass = i => tiles[i] === GRASS || tiles[i] === FOREST;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = idx(x, y);
+    if (Math.hypot(x - c + .5, y - c + .5) < 3.2) continue;
+    const f = fbm(n2, x / 7, y / 7), g = fbm(n3, x / 6, y / 6);
+    if (isGrass(i) && f > 0.55 && r() < 0.72) objs[i] = mkObj('tree', r);
+    else if (isGrass(i) && r() < 0.035) objs[i] = mkObj('tree', r);
+    else if ((isGrass(i) || tiles[i] === SAND) && g > 0.63 && r() < 0.55) objs[i] = mkObj('rock', r);
+    else if (isGrass(i) && r() < (f > 0.45 && f < 0.56 ? 0.08 : 0.03)) objs[i] = mkObj('bush', r);
+  }
+  // 最低限の資源を保証
+  const ensure = (type, min) => {
+    let cnt = objs.filter(o => o && o.type === type).length, guard = 0;
+    while (cnt < min && guard++ < 5000) {
+      const x = (r() * N) | 0, y = (r() * N) | 0, i = idx(x, y);
+      if (!objs[i] && (isGrass(i) || (type === 'rock' && tiles[i] === SAND)) && Math.hypot(x - c, y - c) > 4) { objs[i] = mkObj(type, r); cnt++; }
+    }
+  };
+  ensure('tree', 70); ensure('bush', 30); ensure('rock', 22);
+  tseed = new Float32Array(N * N); tcol = new Array(N * N);
+  const grassC = ['#8fd16a', '#89cc64', '#94d570'], forestC = ['#77bf5a', '#71b955', '#7bc35e'];
+  for (let i = 0; i < N * N; i++) {
+    tseed[i] = r();
+    const t = tiles[i];
+    tcol[i] = t === DEEP ? '#3b8fd9' : t === SHALLOW ? '#5fb3ea' : t === SAND ? (tseed[i] < .5 ? '#f2dca2' : '#efd79b')
+      : t === FOREST ? forestC[(tseed[i] * 3) | 0] : grassC[(tseed[i] * 3) | 0];
+  }
+}
+function mkObj(type, r) {
+  const max = type === 'tree' ? 5 : type === 'bush' ? 5 : 8;
+  return { type, amt: max, max, regrow: 0, seed: r(), res: 0, shake: 0 };
+}
+const walkable = i => tiles[i] >= SAND;
+function computeReach() {
+  reach = new Uint8Array(N * N);
+  const s = idx(N / 2, N / 2), q = [s]; reach[s] = 1;
+  while (q.length) {
+    const i = q.pop(), x = i % N, y = (i / N) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (!inMap(nx, ny)) continue;
+      const j = idx(nx, ny); if (!reach[j] && walkable(j)) { reach[j] = 1; q.push(j); }
+    }
+  }
+}
+
+/* ---------- pathfinding (A*) ---------- */
+const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+function findPath(sx, sy, tx, ty) {
+  if (!inMap(tx, ty)) return null;
+  const goal = idx(tx, ty), start = idx(clamp(sx, 0, N - 1), clamp(sy, 0, N - 1));
+  if (start === goal) return [];
+  if (!walkable(goal)) return null;
+  const g = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), closed = new Uint8Array(N * N);
+  const heap = [], hpush = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const hpop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  const h = i => { const dx = Math.abs(i % N - tx), dy = Math.abs(((i / N) | 0) - ty); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
+  g[start] = 0; hpush(start, h(start));
+  while (heap.length) {
+    const [, i] = hpop();
+    if (i === goal) break;
+    if (closed[i]) continue; closed[i] = 1;
+    const x = i % N, y = (i / N) | 0;
+    for (const [dx, dy, cst] of DIRS) {
+      const nx = x + dx, ny = y + dy; if (!inMap(nx, ny)) continue;
+      const j = idx(nx, ny); if (!walkable(j) || closed[j]) continue;
+      if (dx && dy && (!walkable(idx(x + dx, y)) || !walkable(idx(x, y + dy)))) continue;
+      const ng = g[i] + cst;
+      if (ng < g[j]) { g[j] = ng; from[j] = i; hpush(j, ng + h(j)); }
+    }
+  }
+  if (from[goal] < 0) return null;
+  const path = []; let k = goal;
+  while (k !== start && k >= 0) { path.push(k); k = from[k]; }
+  return path.reverse();
+}
+
+/* ---------- time helpers ---------- */
+const hour = () => (S.tod * 24 + 6) % 24;
+const season = () => Math.floor((S.day - 1) / SEASON_DAYS) % 4;
+const year = () => Math.floor((S.day - 1) / (SEASON_DAYS * 4)) + 1;
+const sleepHour = () => S.laws.early ? 19 : 21;
+const isSleepTime = () => { const h = hour(); return h >= sleepHour() || h < 6; };
+const isParty = () => { const h = hour(); return S.laws.party && h >= 18 && h < (S.laws.early ? 19 : 19.5); };
+
+/* ---------- buildings ---------- */
+const bById = id => buildings.find(b => b.id === id);
+const cById = id => citizens.find(c => c.id === id);
+const bAt = (x, y) => buildings.find(b => b.x === x && b.y === y);
+function addBuilding(type, x, y, built) {
+  const b = { id: S.nextId++, type, x, y, built: !!built, progress: built ? BUILD[type].work : 0,
+    delivered: { wood: 0, stone: 0 }, incoming: { wood: 0, stone: 0 } };
+  if (built) Object.assign(b.delivered, BUILD[type].cost);
+  objs[idx(x, y)] = null;
+  buildings.push(b);
+  return b;
+}
+const stores = () => buildings.filter(b => b.built && BUILD[b.type].store);
+const storeCap = () => stores().reduce((s, b) => s + BUILD[b.type].store, 0);
+const housingCap = () => buildings.reduce((s, b) => s + (b.built && BUILD[b.type].cap ? BUILD[b.type].cap : 0), 0);
+function nearestStore(c) {
+  let best = null, bd = 1e9;
+  for (const b of stores()) { const d = dist(c.x, c.y, b.x + .5, b.y + .5); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function nearestBuilt(c, type) {
+  let best = null, bd = 1e9;
+  for (const b of buildings) if (b.built && b.type === type) { const d = dist(c.x, c.y, b.x + .5, b.y + .5); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function residents(b) { return citizens.filter(c => c.home === b.id); }
+function assignHomes() {
+  for (const c of citizens) if (c.home && !(bById(c.home) && bById(c.home).built)) c.home = 0;
+  const huts = buildings.filter(b => b.built && BUILD[b.type].cap);
+  const count = {}; for (const c of citizens) if (c.home) count[c.home] = (count[c.home] || 0) + 1;
+  for (const c of citizens) {
+    if (c.home) continue;
+    let best = null, bd = 1e9;
+    for (const h of huts) if ((count[h.id] || 0) < BUILD[h.type].cap) { const d = dist(c.x, c.y, h.x, h.y); if (d < bd) { bd = d; best = h; } }
+    if (best) { c.home = best.id; count[best.id] = (count[best.id] || 0) + 1; }
+  }
+}
+function bpNeeds() {
+  const n = { wood: 0, stone: 0, count: 0, ready: false };
+  for (const b of buildings) {
+    if (b.built) continue; n.count++;
+    let done = true;
+    for (const m in BUILD[b.type].cost) {
+      const rem = BUILD[b.type].cost[m] - b.delivered[m] - b.incoming[m];
+      if (rem > 0) n[m] += rem;
+      if (b.delivered[m] < BUILD[b.type].cost[m]) done = false;
+    }
+    if (done) n.ready = true;
+  }
+  return n;
+}
+function completeBuilding(b) {
+  b.built = true; b.progress = BUILD[b.type].work;
+  const d = BUILD[b.type];
+  toast(`${d.icon} ${d.name}ができた！`);
+  const p = iso(b.x + .5, b.y + .5); sparkle(p.x, p.y - 14, 14);
+  for (const c of citizens) if (!c.inside && dist(c.x, c.y, b.x + .5, b.y + .5) < 5 && rand() < .5) say(c, pick(['できたー！', 'わーい！', 'いい感じ！']));
+  assignHomes(); updateHint();
+  if (selected && selected.kind === 'b' && selected.id === b.id) renderInfo(true);
+}
+function removeBuilding(b) {
+  const d = BUILD[b.type];
+  if (b.built && d.store && stores().length <= 1) { toast('最後の置き場所はこわせないよ'); return false; }
+  // 材料を返す（完成済みは半分）
+  for (const m in b.delivered) addRes(m, b.built ? Math.floor(b.delivered[m] / 2) : b.delivered[m], null, true);
+  for (const c of citizens) {
+    if (c.home === b.id) { c.home = 0; if (c.inside) { c.inside = false; c.sleeping = false; } }
+    if (c.task && c.task.b === b.id && c.task.type !== 'fetch') endTask(c);
+  }
+  buildings = buildings.filter(x => x !== b);
+  assignHomes();
+  return true;
+}
+
+/* ---------- resources ---------- */
+function addRes(r, n, at, silent) {
+  if (!n) return;
+  const cap = storeCap(), before = S.res[r];
+  S.res[r] = Math.min(cap, S.res[r] + n);
+  if (at && !silent) {
+    const p = iso(at.x, at.y), got = S.res[r] - before;
+    if (got > 0) floatText(p.x, p.y - 30, `+${got}${RES_ICON[r]}`, '#fff');
+    else if (rand() < .25) floatText(p.x, p.y - 30, `${RES_ICON[r]}いっぱい！`, '#ffd0c8');
+  }
+}
+
+/* ---------- citizens ---------- */
+function makeName() {
+  for (let k = 0; k < 30; k++) {
+    const nm = pick(SYL) + pick(SYL) + pick(TAILS);
+    if (!citizens.some(c => c.name === nm)) return nm;
+  }
+  return pick(SYL) + pick(SYL) + (citizens.length + 1);
+}
+function addCitizen(x, y, age) {
+  const c = {
+    id: S.nextId++, name: makeName(), shape: pick(SHAPES), color: pick(COLORS),
+    x, y, age, life: Math.round(rr(62, 82)), pref: 'auto', job: 'food',
+    hunger: rr(10, 40), energy: rr(70, 100), happy: 50, home: 0, partyDay: 0, partyBuff: 0, unhappyT: 0,
+    task: null, path: null, wait: rr(0, 1), carry: null, bubble: null, inside: false, sleeping: false, face: 1, reasons: [],
+  };
+  citizens.push(c);
+  return c;
+}
+function say(c, text, t = 2.6) { c.bubble = { text, t }; }
+function removeCitizen(c, msg, star) {
+  endTask(c);
+  if (!c.inside) { const p = iso(c.x, c.y); star ? starRise(p.x, p.y - 12) : puff(p.x, p.y - 8); }
+  citizens = citizens.filter(x => x !== c);
+  if (follow === c.id) follow = null;
+  if (selected && selected.kind === 'c' && selected.id === c.id) select(null);
+  toast(msg);
+  assignHomes();
+}
+const workMult = c => 1 + (S.laws.workfirst ? .2 : 0) - (S.laws.share ? .1 : 0) - (S.laws.kids ? .05 : 0);
+
+function goTo(c, px, py) {
+  const p = findPath(Math.floor(c.x), Math.floor(c.y), Math.floor(px), Math.floor(py));
+  if (p === null) return false;
+  c.path = p.map(i => ({ x: (i % N) + .5, y: ((i / N) | 0) + .5 }));
+  if (c.path.length) c.path[c.path.length - 1] = { x: px, y: py }; else c.path = [{ x: px, y: py }];
+  return true;
+}
+function moveAlong(c, dt) {
+  const sp = (c.age < ADULT ? 1.5 : 1.8) * dt;
+  let left = sp;
+  while (left > 0 && c.path.length) {
+    const t = c.path[0], dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy);
+    if (d <= left) { c.x = t.x; c.y = t.y; c.path.shift(); left -= d; }
+    else { c.x += dx / d * left; c.y += dy / d * left; left = 0; }
+    if (Math.abs(dx - dy) > .01) c.dir = (dx - dy) > 0 ? 1 : -1;
+  }
+}
+function endTask(c) {
+  const t = c.task;
+  if (t) {
+    if (t.target != null && objs[t.target] && objs[t.target].res === c.id) objs[t.target].res = 0;
+    if (t.type === 'fetch' && !t.done) {
+      S.res[t.m] += t.n;
+      const b = bById(t.b); if (b) b.incoming[t.m] = Math.max(0, b.incoming[t.m] - t.n);
+    }
+  }
+  if (c.carry && t && t.type === 'gather' && t.phase === 'deliver') { /* 運搬中の荷物は消える */ }
+  c.carry = null; c.task = null; c.path = null; c.state = 'idle';
+  c.inside = false; c.sleeping = false;
+  c.wait = rr(.2, .8);
+}
+function standNear(x, y, rad = .35) { const a = rand() * Math.PI * 2; return { x: x + .5 + Math.cos(a) * rad, y: y + .5 + Math.sin(a) * rad }; }
+
+function needWeights() {
+  const cap = storeCap(), pop = citizens.length, nd = bpNeeds();
+  const w = {};
+  const foodT = pop * 6 + 10;
+  w.food = S.res.food >= cap ? 0 : 0.12 + Math.max(0, 1 - S.res.food / foodT) * 1.2;
+  w.wood = S.res.wood >= cap ? 0 : 0.15 + (S.res.wood < 25 ? .25 : 0) + Math.min(nd.wood / 15, 1) * .7;
+  w.stone = S.res.stone >= cap ? 0 : 0.08 + (S.res.stone < 12 ? .2 : 0) + Math.min(nd.stone / 8, 1) * .6;
+  const actionable = nd.ready || (nd.wood > 0 && S.res.wood > 0) || (nd.stone > 0 && S.res.stone > 0) || buildings.some(b => !b.built && (b.incoming.wood + b.incoming.stone) > 0);
+  w.build = nd.count ? (actionable ? 0.3 + 0.12 * Math.min(nd.count, 4) + (nd.ready ? .2 : 0) : 0.08) : 0;
+  return w;
+}
+function manageJobs() {
+  const autos = citizens.filter(c => c.age >= ADULT && c.pref === 'auto');
+  if (!autos.length) return;
+  const w = needWeights();
+  let tot = w.food + w.wood + w.stone + w.build;
+  if (tot <= 0) return;
+  const keys = ['food', 'wood', 'stone', 'build'];
+  const n = autos.length, des = {}, rem = [];
+  let used = 0;
+  for (const k of keys) { const v = w[k] / tot * n; des[k] = Math.floor(v); used += des[k]; rem.push([v - des[k], k]); }
+  rem.sort((a, b) => b[0] - a[0]);
+  for (let i = 0; used < n; i++, used++) des[rem[i % rem.length][1]]++;
+  for (let it = 0; it < 2; it++) {
+    const cur = { food: 0, wood: 0, stone: 0, build: 0 };
+    for (const c of autos) cur[c.job]++;
+    let sur = null, def = null, ms = 0, md = 0;
+    for (const k of keys) { const d = cur[k] - des[k]; if (d > ms) { ms = d; sur = k; } if (-d > md) { md = -d; def = k; } }
+    if (!sur || !def) break;
+    const cand = autos.filter(c => c.job === sur).sort((a, b) => (a.carry ? 1 : 0) - (b.carry ? 1 : 0))[0];
+    if (cand) cand.job = def;
+  }
+}
+function findObj(c, type) {
+  let best = -1, bd = 1e9;
+  for (let i = 0; i < N * N; i++) {
+    const o = objs[i];
+    if (!o || o.type !== type || o.amt <= 0 || (o.res && o.res !== c.id) || !reach[i]) continue;
+    const d = dist(c.x, c.y, i % N + .5, ((i / N) | 0) + .5);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function tryJob(c, job) {
+  if (job === 'build') {
+    // 材料がそろった現場
+    let best = null, bd = 1e9;
+    for (const b of buildings) {
+      if (b.built) continue;
+      const cost = BUILD[b.type].cost;
+      if (Object.keys(cost).every(m => b.delivered[m] >= cost[m])) { const d = dist(c.x, c.y, b.x, b.y); if (d < bd) { bd = d; best = b; } }
+    }
+    if (best) { const p = standNear(best.x, best.y, .45); c.task = { type: 'construct', b: best.id, phase: 'go' }; if (goTo(c, p.x, p.y)) return true; c.task = null; }
+    // 材料を運ぶ
+    best = null; bd = 1e9; let bm = null;
+    for (const b of buildings) {
+      if (b.built) continue;
+      for (const m in BUILD[b.type].cost) {
+        const rem = BUILD[b.type].cost[m] - b.delivered[m] - b.incoming[m];
+        if (rem > 0 && S.res[m] >= 1) { const d = dist(c.x, c.y, b.x, b.y); if (d < bd) { bd = d; best = b; bm = m; } }
+      }
+    }
+    if (best) {
+      const st = nearestStore(c); if (!st) return false;
+      const rem = BUILD[best.type].cost[bm] - best.delivered[bm] - best.incoming[bm];
+      const n = Math.min(rem, Math.floor(S.res[bm]), 5);
+      if (n <= 0) return false;
+      S.res[bm] -= n; best.incoming[bm] += n;
+      c.task = { type: 'fetch', b: best.id, m: bm, n, phase: 'toStore' };
+      const p = standNear(st.x, st.y, .5);
+      if (goTo(c, p.x, p.y)) return true;
+      endTask(c); return false;
+    }
+    return false;
+  }
+  const G = GATHER[job];
+  if (S.res[job] >= storeCap()) return false;
+  const i = findObj(c, G.obj);
+  if (i < 0) return false;
+  const x = i % N, y = (i / N) | 0;
+  objs[i].res = c.id;
+  c.task = { type: 'gather', res: job, target: i, phase: 'go' };
+  if (goTo(c, x + .5 + .38, y + .5 - .12)) return true;
+  endTask(c); return false;
+}
+function startSleep(c) {
+  const home = c.home && bById(c.home);
+  const fire = nearestBuilt(c, 'campfire');
+  if (home && home.built) { c.task = { type: 'sleep', b: home.id, phase: 'go', inHut: true }; if (goTo(c, home.x + .55, home.y + .85)) return; }
+  if (fire) { const p = standNear(fire.x, fire.y, rr(.6, 1.1)); c.task = { type: 'sleep', b: fire.id, phase: 'go' }; if (goTo(c, p.x, p.y)) return; }
+  c.task = { type: 'sleep', phase: 'go' }; c.path = [];
+}
+function startWander(c, around, rad = 4) {
+  for (let k = 0; k < 10; k++) {
+    const cx = around ? around.x : c.x, cy = around ? around.y : c.y;
+    const x = Math.floor(cx + rr(-rad, rad)), y = Math.floor(cy + rr(-rad, rad));
+    if (!inMap(x, y) || !reach[idx(x, y)]) continue;
+    c.task = { type: 'wander', phase: 'go' };
+    if (goTo(c, x + rr(.2, .8), y + rr(.2, .8))) return;
+  }
+  c.task = { type: 'wander', phase: 'idle', time: rr(1, 2) }; c.path = [];
+}
+function decide(c) {
+  if (c.hunger > (S.laws.share ? 45 : 60) && S.res.food >= 1) {
+    const st = nearestStore(c);
+    if (st) { const p = standNear(st.x, st.y, .55); c.task = { type: 'eat', b: st.id, phase: 'go' }; if (goTo(c, p.x, p.y)) return; c.task = null; }
+  }
+  if (isSleepTime() || c.energy < 12) { startSleep(c); return; }
+  if (isParty() && c.partyDay !== S.day) {
+    const fire = nearestBuilt(c, 'campfire');
+    if (fire) {
+      c.partyDay = S.day;
+      const a = rand() * Math.PI * 2, rad = rr(.9, 1.6);
+      c.task = { type: 'party', b: fire.id, phase: 'go', a };
+      if (goTo(c, fire.x + .5 + Math.cos(a) * rad, fire.y + .5 + Math.sin(a) * rad)) return;
+      c.task = null;
+    }
+  }
+  if (c.age < ADULT) {
+    const fire = nearestBuilt(c, 'campfire') || nearestStore(c);
+    startWander(c, fire ? { x: fire.x, y: fire.y } : null, 3.5); c.task.kid = true; return;
+  }
+  const job = c.pref !== 'auto' ? c.pref : c.job;
+  if (tryJob(c, job)) return;
+  const w = needWeights();
+  const order = ['build', ...['food', 'wood', 'stone'].sort((a, b) => w[b] - w[a])].filter(j => j !== job);
+  for (const j of order) if ((j !== 'build' || w.build > 0.1) && w[j] > 0 && tryJob(c, j)) return;
+  startWander(c, null, 3);
+  if (rand() < .25) say(c, pick(['ひま〜', 'なにしよう', 'のんびり〜']));
+}
+function stepTask(c, dt) {
+  if (c.wait > 0) { c.wait -= dt; return; }
+  const t = c.task;
+  if (!t) { decide(c); return; }
+  if (c.path && c.path.length) { moveAlong(c, dt); c.state = 'walk'; return; }
+  switch (t.type) {
+    case 'gather': {
+      if (t.phase === 'deliver') { addRes(c.carry.res, c.carry.n, { x: c.x, y: c.y }); c.carry = null; endTask(c); return; }
+      const o = objs[t.target];
+      if (!o || o.amt <= 0) { endTask(c); return; }
+      if (t.phase === 'go') { t.phase = 'work'; t.time = 0; c.state = 'work'; c.dir = -1; return; }
+      if (t.phase === 'work') {
+        c.state = 'work';
+        t.time += dt * workMult(c);
+        o.shake = .3;
+        if (rand() < dt * 3) { const p = iso(t.target % N + .5, ((t.target / N) | 0) + .5); chip(p.x, p.y - 16, t.res); }
+        if (t.time >= GATHER[t.res].time) {
+          const n = Math.min(o.amt, GATHER[t.res].carry);
+          o.amt -= n; o.res = 0;
+          if (o.amt <= 0) { if (o.type === 'rock') objs[t.target] = null; else o.regrow = 0; }
+          c.carry = { res: t.res, n };
+          const st = nearestStore(c);
+          if (!st) { endTask(c); return; }
+          t.phase = 'deliver'; t.target = null;
+          const p = standNear(st.x, st.y, .5);
+          if (!goTo(c, p.x, p.y)) endTask(c);
+        }
+        return;
+      }
+      return;
+    }
+    case 'fetch': {
+      const b = bById(t.b);
+      if (t.phase === 'toStore') {
+        if (!b) { endTask(c); return; }
+        c.carry = { res: t.m, n: t.n }; t.phase = 'toSite';
+        const p = standNear(b.x, b.y, .5);
+        if (!goTo(c, p.x, p.y)) endTask(c);
+        return;
+      }
+      if (t.phase === 'toSite') {
+        if (!b || b.built) { endTask(c); return; }
+        b.incoming[t.m] = Math.max(0, b.incoming[t.m] - t.n);
+        b.delivered[t.m] += t.n; t.done = true;
+        c.carry = null;
+        const p = iso(b.x + .5, b.y + .5); floatText(p.x, p.y - 30, `${RES_ICON[t.m]}+${t.n}`, '#fff');
+        endTask(c);
+        return;
+      }
+      return;
+    }
+    case 'construct': {
+      const b = bById(t.b);
+      if (!b || b.built) { endTask(c); return; }
+      if (t.phase === 'go') { t.phase = 'work'; c.state = 'work'; return; }
+      c.state = 'work';
+      b.progress += dt * workMult(c);
+      if (rand() < dt * 2.5) { const p = iso(b.x + .5, b.y + .5); dust(p.x + rr(-12, 12), p.y - rr(0, 16)); }
+      if (b.progress >= BUILD[b.type].work) { completeBuilding(b); endTask(c); }
+      return;
+    }
+    case 'eat': {
+      if (t.phase === 'go') { t.phase = 'eat'; t.time = 0; c.state = 'eat'; return; }
+      t.time += dt; c.state = 'eat';
+      if (t.time >= 1.5) {
+        if (S.res.food >= 1) { S.res.food -= 1; c.hunger = Math.max(0, c.hunger - 60); if (rand() < .4) say(c, pick(['もぐもぐ', 'おいしい！', 'ごちそうさま'])); }
+        else say(c, 'たべものがない…');
+        endTask(c);
+      }
+      return;
+    }
+    case 'sleep': {
+      if (t.phase === 'go') {
+        t.phase = 'zz'; c.sleeping = true; c.state = 'sleep';
+        const b = t.b && bById(t.b);
+        if (t.inHut && b && b.built && c.home === b.id) { c.inside = true; c.x = b.x + .5; c.y = b.y + .6; }
+        return;
+      }
+      const rate = (c.inside ? 100 / 22 : t.b ? 100 / 35 : 100 / 45) * (S.laws.early ? 1.3 : 1);
+      c.energy = Math.min(100, c.energy + rate * dt);
+      if ((!isSleepTime() && c.energy >= 55) || (!isSleepTime() && c.energy >= 99)) {
+        const b = t.b && bById(t.b);
+        if (c.inside && b) { c.x = b.x + .55; c.y = b.y + 1.0; }
+        endTask(c); c.wait = rr(0, 1.2);
+      }
+      return;
+    }
+    case 'party': {
+      const fire = bById(t.b);
+      if (!fire || !isParty()) { if (t.phase === 'dance') c.partyBuff = DAY_LEN; endTask(c); return; }
+      t.phase = 'dance'; c.state = 'dance';
+      if (rand() < dt * .6) { const p = iso(c.x, c.y); heart(p.x, p.y - 24); }
+      if (rand() < dt * .15) say(c, pick(['♪', '♪♪', 'たのしい！', 'ららら〜']), 1.6);
+      return;
+    }
+    case 'wander': {
+      if (t.phase === 'go') { t.phase = 'idle'; t.time = rr(1, 3.5); c.state = 'idle'; return; }
+      t.time -= dt; c.state = 'idle';
+      if (t.kid && rand() < dt * .05) say(c, pick(['あそぼ！', 'きゃっきゃ', 'まてまて〜', 'わーい']));
+      if (t.time <= 0) endTask(c);
+      return;
+    }
+  }
+}
+
+/* ---------- mood ---------- */
+function moodCalc(c) {
+  const R = []; let v = 50;
+  const add = (n, t) => { v += n; R.push([n, t]); };
+  if (c.hunger > 80) add(-25, 'おなかぺこぺこ'); else if (c.hunger > 55) add(-8, 'ちょっとおなかすいた'); else if (c.hunger < 30) add(6, 'おなかいっぱい');
+  if (c.energy < 20) add(-10, 'つかれた');
+  if (c.home) add(10, 'おうちがある'); else add(-12, 'おうちがない');
+  if (S.laws.share) add(8, '分け合いの法律');
+  if (S.laws.workfirst) add(-10, '働かざる者…の法律');
+  if (S.laws.early) add(3, '早寝の法律');
+  if (S.laws.kids) add(c.age < ADULT ? 6 : 2, 'こどもはたからの法律');
+  if (c.partyBuff > 0) add(10, 'たき火でおどった');
+  const home = c.home && bById(c.home), cx = home ? home.x + .5 : c.x, cy = home ? home.y + .5 : c.y;
+  let fl = 0, fire = false;
+  for (const b of buildings) {
+    if (!b.built) continue;
+    const d = dist(cx, cy, b.x + .5, b.y + .5);
+    if (b.type === 'flower' && d < 3.6) fl++;
+    if (b.type === 'campfire' && d < 4.5) fire = true;
+  }
+  if (fl) add(Math.min(fl, 2) * 5, '花だんがきれい');
+  if (fire) add(3, 'たき火があたたかい');
+  if (S.joy > 0) add(5, '赤ちゃんが生まれた');
+  return { v: clamp(v, 0, 100), R };
+}
+function updateMoods(dt) {
+  for (const c of [...citizens]) {
+    const m = moodCalc(c);
+    c.reasons = m.R; c.target = m.v;
+    c.happy += clamp(m.v - c.happy, -2 * dt, 2 * dt);
+    c.face = c.happy >= 68 ? 2 : c.happy >= 38 ? 1 : c.happy >= 18 ? 0 : -1;
+    if (c.happy < 20) {
+      c.unhappyT += dt;
+      if (c.unhappyT > DAY_LEN * 0.4 && !c.warned) { c.warned = true; say(c, 'もうこの国いやだ…', 4); }
+      if (c.unhappyT > DAY_LEN * 1.5) { log(`💨 ${c.name}は国を出ていった…`); removeCitizen(c, `💨 ${c.name}は国を出ていった…`); }
+    } else { c.unhappyT = Math.max(0, c.unhappyT - dt); if (c.unhappyT === 0) c.warned = false; }
+  }
+}
+function avgHappy() { return citizens.length ? citizens.reduce((s, c) => s + c.happy, 0) / citizens.length : 0; }
+function thoughts() {
+  for (const c of citizens) {
+    if (c.bubble || c.inside || rand() > .12) continue;
+    const t = c.task;
+    let opts = [];
+    if (c.hunger > 70) opts.push('おなかすいた…');
+    if (!c.home && c.age >= ADULT) opts.push('おうちほしいな');
+    if (c.energy < 25) opts.push('ねむい…');
+    if (c.happy > 80) opts.push('しあわせ〜', 'いい国だなぁ');
+    if (t && t.type === 'gather' && t.phase === 'work') opts.push(t.res === 'wood' ? 'えいっ' : t.res === 'stone' ? 'かんかん' : 'いっぱいあるね');
+    if (c.carry) opts.push('よいしょ');
+    if (t && t.type === 'construct') opts.push('トントン', 'もうすぐできる！');
+    if (c.happy < 35) opts.push('はぁ…', 'つらいなぁ');
+    if (opts.length) say(c, pick(opts));
+  }
+}
+
+/* ---------- day cycle ---------- */
+function onNewDay() {
+  S.day++;
+  const sea = season();
+  if ((S.day - 1) % SEASON_DAYS === 0) {
+    const [ic, nm] = SEASONS[sea];
+    toast(`${ic} ${nm}になった`, true); log(`${ic} ${year()}年目の${nm}になった`);
+  }
+  if (S.day % AGE_DAYS === 0) {
+    for (const c of [...citizens]) {
+      c.age++;
+      if (c.age === ADULT) { toast(`🎉 ${c.name}がおとなになった！`); log(`🎉 ${c.name}がおとなになった`); }
+      if (c.age >= c.life) { const m = `🌟 ${c.name}は${c.age}さいで、長い旅に出ました。ありがとう`; log(m); removeCitizen(c, m, true); }
+    }
+  }
+  assignHomes();
+  // 赤ちゃん
+  const free = housingCap() - citizens.length;
+  if (free > 0 && avgHappy() >= 55 && S.res.food >= citizens.length * 1.5) {
+    let tries = S.laws.kids ? 2 : 1, born = 0;
+    for (let k = 0; k < tries && born < free; k++) {
+      if (rand() < (S.laws.kids ? .85 : .6)) {
+        const huts = buildings.filter(b => b.built && BUILD[b.type].cap && residents(b).length < BUILD[b.type].cap);
+        if (!huts.length) break;
+        const h = pick(huts), c = addCitizen(h.x + .55, h.y + 1.0, 0);
+        c.home = h.id; born++; S.born++; S.joy = DAY_LEN * .6;
+        const p = iso(c.x, c.y); sparkle(p.x, p.y - 10, 10);
+        toast(`👶 ${c.name}が生まれた！`, true); log(`👶 ${c.name}が生まれた`);
+      }
+    }
+  }
+  // 旅人
+  const free2 = housingCap() - citizens.length;
+  if (citizens.length < 3 || (S.day % 4 === 0 && free2 > 0 && avgHappy() >= 65 && rand() < .5)) {
+    const n = citizens.length < 3 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const sp = randomCoast();
+      const c = addCitizen(sp.x, sp.y, Math.round(rr(16, 30)));
+      const m = `🎒 旅人の${c.name}が国にやってきた！`; toast(m); log(m);
+    }
+    assignHomes();
+  }
+  S.peak = Math.max(S.peak, citizens.length);
+}
+function randomCoast() {
+  for (let k = 0; k < 500; k++) { const i = (rand() * N * N) | 0; if (tiles[i] === SAND && reach[i]) return { x: i % N + .5, y: ((i / N) | 0) + .5 }; }
+  return { x: N / 2 + .5, y: N / 2 + 1.5 };
+}
+
+/* ---------- simulation ---------- */
+function update(dt) {
+  simTime += dt;
+  S.tod += dt / DAY_LEN;
+  if (S.tod >= 1) { S.tod -= 1; onNewDay(); }
+  if (S.joy > 0) S.joy -= dt;
+  regrowAcc += dt;
+  if (regrowAcc >= 1) {
+    const sm = [1, 1.3, 1.2, .25][season()];
+    for (let i = 0; i < N * N; i++) {
+      const o = objs[i]; if (!o) continue;
+      if (o.type === 'tree' && o.amt <= 0) { o.regrow += regrowAcc * sm; if (o.regrow >= 150) { o.amt = o.max; o.regrow = 0; } }
+      if (o.type === 'bush' && o.amt < o.max) { o.regrow += regrowAcc * sm; if (o.regrow >= 12) { o.amt++; o.regrow = 0; } }
+    }
+    regrowAcc = 0;
+  }
+  for (const c of citizens) {
+    c.hunger = Math.min(100, c.hunger + dt * (100 / 120) * (c.sleeping ? .5 : 1) * (S.laws.share ? 1.1 : 1));
+    if (!c.sleeping) c.energy = Math.max(0, c.energy - dt * (100 / 100));
+    if (c.partyBuff > 0) c.partyBuff -= dt;
+    if (c.bubble) { c.bubble.t -= dt; if (c.bubble.t <= 0) c.bubble = null; }
+    stepTask(c, dt);
+  }
+  for (let i = 0; i < objs.length; i++) { const o = objs[i]; if (o && o.shake > 0) o.shake -= dt; }
+  moodAcc += dt; if (moodAcc >= .5) { updateMoods(moodAcc); moodAcc = 0; }
+  jobAcc += dt; if (jobAcc >= 3) { manageJobs(); jobAcc = 0; }
+  thoughtAcc += dt; if (thoughtAcc >= 2) { thoughts(); thoughtAcc = 0; }
+  smokeAcc += dt;
+  if (smokeAcc > .22) {
+    smokeAcc = 0;
+    for (const b of buildings) if (b.built && b.type === 'campfire') { const p = iso(b.x + .5, b.y + .5); particles.push({ k: 'smoke', x: p.x + rr(-2, 2), y: p.y - 22, vx: rr(-3, 3), vy: -14, life: 2.4, max: 2.4, s: rr(3, 5) }); }
+  }
+}
+function updateParticles(dt) {
+  for (const p of particles) {
+    p.life -= dt; p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt;
+    if (p.g) p.vy += p.g * dt;
+  }
+  particles = particles.filter(p => p.life > 0);
+  if (particles.length > 400) particles.splice(0, particles.length - 400);
+}
+const sparkle = (x, y, n = 10) => { for (let i = 0; i < n; i++) { const a = rand() * 6.28, s = rr(20, 60); particles.push({ k: 'star', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, g: 60, life: rr(.6, 1.1), max: 1.1, c: pick(['#ffd23f', '#fff', '#ff9ecb', '#9be7ff']) }); } };
+const puff = (x, y) => { for (let i = 0; i < 8; i++) particles.push({ k: 'smoke', x: x + rr(-6, 6), y: y + rr(-6, 6), vx: rr(-10, 10), vy: rr(-14, -4), life: 1, max: 1, s: rr(3, 6) }); };
+const starRise = (x, y) => { particles.push({ k: 'bigstar', x, y, vx: 0, vy: -26, life: 3, max: 3 }); sparkle(x, y, 8); };
+const heart = (x, y) => particles.push({ k: 'heart', x: x + rr(-6, 6), y, vx: rr(-4, 4), vy: -20, life: 1.2, max: 1.2 });
+const dust = (x, y) => particles.push({ k: 'dust', x, y, vx: rr(-10, 10), vy: rr(-16, -6), g: 30, life: .6, max: .6, s: rr(2, 3.5) });
+const chip = (x, y, r) => particles.push({ k: 'chip', x: x + rr(-6, 6), y, vx: rr(-24, 24), vy: rr(-40, -20), g: 120, life: .6, max: .6, c: r === 'wood' ? '#a8743f' : r === 'stone' ? '#9aa0a8' : '#e8414f' });
+const floatText = (x, y, text, c) => particles.push({ k: 'text', x, y, vx: 0, vy: -18, life: 1.4, max: 1.4, text, c });
+
+/* ---------- coords & camera ---------- */
+const iso = (tx, ty) => ({ x: (tx - ty) * HW, y: (tx + ty) * HH });
+function w2s(wx, wy) { return { x: (wx - cam.x) * cam.zoom + W / 2, y: (wy - cam.y) * cam.zoom + H / 2 }; }
+function s2w(sx, sy) { return { x: (sx - W / 2) / cam.zoom + cam.x, y: (sy - H / 2) / cam.zoom + cam.y }; }
+function s2t(sx, sy) { const w = s2w(sx, sy); return { x: Math.floor((w.x / HW + w.y / HH) / 2), y: Math.floor((w.y / HH - w.x / HW) / 2) }; }
+function clampCam() {
+  cam.zoom = clamp(cam.zoom, .35, 3);
+  cam.x = clamp(cam.x, -N * HW * .85, N * HW * .85);
+  cam.y = clamp(cam.y, N * HH * .15, N * TH * .85);
+}
+function centerOn(tx, ty) { const p = iso(tx, ty); cam.x = p.x; cam.y = p.y; clampCam(); }
+
+/* ---------- drawing: terrain ---------- */
+function diamond(g, x, y, w = HW, h = HH) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y + h); g.lineTo(x, y + 2 * h); g.lineTo(x - w, y + h); g.closePath(); }
+function drawTerrain(t) {
+  const a = s2w(0, 0), b = s2w(W, H);
+  const vis = (x, y) => { const p = iso(x, y); return p.x + HW > a.x && p.x - HW < b.x && p.y + TH + 10 > a.y && p.y - 4 < b.y; };
+  ctx.lineWidth = 1;
+  // water
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = idx(x, y); if (tiles[i] > SHALLOW || !vis(x, y)) continue;
+    const p = iso(x, y);
+    diamond(ctx, p.x, p.y); ctx.fillStyle = tcol[i]; ctx.strokeStyle = tcol[i]; ctx.fill(); ctx.stroke();
+    if (tseed[i] < .18) {
+      const ph = Math.sin(t * 1.5 + tseed[i] * 40);
+      ctx.strokeStyle = `rgba(255,255,255,${.25 + ph * .2})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); const ox = (tseed[i] - .09) * 120, oy = HH + ph * 2;
+      ctx.moveTo(p.x + ox - 7, p.y + oy); ctx.quadraticCurveTo(p.x + ox, p.y + oy - 3, p.x + ox + 7, p.y + oy); ctx.stroke(); ctx.lineWidth = 1;
+    }
+  }
+  // land
+  const D = 8;
+  for (let s = 0; s < 2 * N - 1; s++) for (let x = Math.max(0, s - N + 1); x <= Math.min(N - 1, s); x++) {
+    const y = s - x, i = idx(x, y); if (tiles[i] <= SHALLOW || !vis(x, y)) continue;
+    const p = iso(x, y), t0 = tiles[i];
+    const waterR = !inMap(x + 1, y) || tiles[idx(x + 1, y)] <= SHALLOW;
+    const waterL = !inMap(x, y + 1) || tiles[idx(x, y + 1)] <= SHALLOW;
+    if (waterR) { ctx.fillStyle = t0 === SAND ? '#cfae6c' : '#a8774e'; ctx.beginPath(); ctx.moveTo(p.x + HW, p.y + HH); ctx.lineTo(p.x, p.y + TH); ctx.lineTo(p.x, p.y + TH + D); ctx.lineTo(p.x + HW, p.y + HH + D); ctx.closePath(); ctx.fill(); }
+    if (waterL) { ctx.fillStyle = t0 === SAND ? '#dcbd7d' : '#b8865b'; ctx.beginPath(); ctx.moveTo(p.x - HW, p.y + HH); ctx.lineTo(p.x, p.y + TH); ctx.lineTo(p.x, p.y + TH + D); ctx.lineTo(p.x - HW, p.y + HH + D); ctx.closePath(); ctx.fill(); }
+    diamond(ctx, p.x, p.y); ctx.fillStyle = tcol[i]; ctx.strokeStyle = tcol[i]; ctx.fill(); ctx.stroke();
+    const sd = tseed[i];
+    if (t0 >= GRASS && !objs[i] && !bAt(x, y)) {
+      if (sd < .22) {
+        ctx.strokeStyle = t0 === FOREST ? '#5ea446' : '#6fb553'; ctx.lineWidth = 1.4;
+        const ox = p.x + (sd * 9 - 1) * 9, oy = p.y + HH + (sd * 30 % 1 - .5) * 10;
+        ctx.beginPath(); ctx.moveTo(ox - 3, oy - 4); ctx.lineTo(ox - 1, oy); ctx.lineTo(ox + 1, oy - 5); ctx.lineTo(ox + 3, oy); ctx.lineTo(ox + 5, oy - 3); ctx.stroke(); ctx.lineWidth = 1;
+      } else if (sd < .27) {
+        ctx.fillStyle = ['#fff', '#ffe066', '#ff9ecb'][((sd * 1000) | 0) % 3];
+        const ox = p.x + (sd - .245) * 300, oy = p.y + HH + ((sd * 77) % 1 - .5) * 10;
+        ctx.beginPath(); ctx.arc(ox, oy, 2, 0, 6.28); ctx.fill();
+      }
+    }
+  }
+}
+
+/* ---------- drawing: objects ---------- */
+function ell(g, x, y, rx, ry) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); }
+function shadow(g, x, y, rx, ry) { g.fillStyle = 'rgba(30,40,20,.18)'; ell(g, x, y, rx, ry); g.fill(); }
+function drawTree(g, x, y, o, t) {
+  const s = .85 + o.seed * .35;
+  if (o.amt <= 0) {
+    shadow(g, x, y, 9, 4);
+    g.fillStyle = '#8a5a35'; ell(g, x, y - 2, 6, 3); g.fill(); g.fillRect(x - 6, y - 5, 12, 3); g.fillStyle = '#c99a63'; ell(g, x, y - 5, 6, 3); g.fill();
+    if (o.regrow > 70) { const k = (o.regrow - 70) / 80; g.fillStyle = '#5fbf5a'; ell(g, x + 6, y - 6 - 6 * k, 3 + 4 * k, 3 + 4 * k); g.fill(); }
+    return;
+  }
+  const sh = o.shake > 0 ? Math.sin(t * 50) * 1.8 : 0;
+  shadow(g, x, y, 15 * s, 6 * s);
+  g.fillStyle = '#8a5a35'; g.fillRect(x - 3 * s, y - 15 * s, 6 * s, 15 * s);
+  const cx = x + sh;
+  g.fillStyle = '#3f9a45'; ell(g, cx, y - 27 * s, 13 * s, 12 * s); g.fill();
+  g.fillStyle = '#48a84c'; ell(g, cx - 8 * s, y - 21 * s, 9 * s, 8 * s); g.fill(); ell(g, cx + 8 * s, y - 21 * s, 9 * s, 8 * s); g.fill();
+  g.fillStyle = '#57bb57'; ell(g, cx, y - 19 * s, 10 * s, 7 * s); g.fill();
+  g.fillStyle = 'rgba(160,235,140,.6)'; ell(g, cx - 4 * s, y - 31 * s, 5 * s, 4 * s); g.fill();
+}
+function drawBush(g, x, y, o) {
+  shadow(g, x, y, 12, 5);
+  g.fillStyle = '#3f9a45'; ell(g, x, y - 7, 12, 8); g.fill();
+  g.fillStyle = '#4fae4e'; ell(g, x - 5, y - 9, 7, 6); g.fill(); ell(g, x + 5, y - 9, 7, 6); g.fill();
+  g.fillStyle = 'rgba(160,235,140,.5)'; ell(g, x - 4, y - 12, 3.5, 2.5); g.fill();
+  const r = mulberry32((o.seed * 1e6) | 0);
+  for (let k = 0; k < o.amt; k++) {
+    const bx = x + (r() - .5) * 18, by = y - 5 - r() * 9;
+    g.fillStyle = '#e8414f'; ell(g, bx, by, 2.6, 2.6); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.7)'; ell(g, bx - .8, by - .9, .9, .9); g.fill();
+  }
+}
+function drawRock(g, x, y, o) {
+  const s = .55 + .45 * Math.sqrt(o.amt / o.max) * (.85 + o.seed * .3);
+  const sh = o.shake > 0 ? (rand() - .5) * 1.5 : 0;
+  shadow(g, x, y, 14 * s, 6 * s);
+  g.fillStyle = '#9097a1';
+  g.beginPath(); g.moveTo(x - 13 * s + sh, y - 2 * s); g.quadraticCurveTo(x - 14 * s, y - 14 * s, x - 3 * s, y - 17 * s);
+  g.quadraticCurveTo(x + 10 * s, y - 19 * s, x + 13 * s, y - 6 * s); g.quadraticCurveTo(x + 13 * s, y + 1 * s, x, y + 1 * s); g.quadraticCurveTo(x - 10 * s, y + 1 * s, x - 13 * s, y - 2 * s); g.fill();
+  g.fillStyle = '#b3b9c2'; g.beginPath(); g.moveTo(x - 9 * s, y - 10 * s); g.quadraticCurveTo(x - 6 * s, y - 16 * s, x + 1 * s, y - 16 * s); g.quadraticCurveTo(x + 8 * s, y - 15 * s, x + 9 * s, y - 9 * s); g.quadraticCurveTo(x, y - 7 * s, x - 9 * s, y - 10 * s); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.5)'; ell(g, x - 3 * s, y - 14 * s, 3 * s, 1.6 * s); g.fill();
+}
+
+/* ---------- drawing: buildings ---------- */
+function flame(g, x, y, s, t) {
+  const f = 1 + Math.sin(t * 13) * .1 + Math.sin(t * 7.3) * .08;
+  const tear = (w, h, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - h * f); g.bezierCurveTo(x + w, y - h * .5, x + w, y, x, y); g.bezierCurveTo(x - w, y, x - w, y - h * .5, x, y - h * f); g.fill(); };
+  tear(9 * s, 22 * s, '#ff7a2e'); tear(6 * s, 15 * s, '#ffc93c'); tear(3 * s, 8 * s, '#fff3c4');
+}
+function drawCampfire(g, x, y, b, t) {
+  shadow(g, x, y + 1, 16, 7);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; g.fillStyle = k % 2 ? '#8e949c' : '#a5abb3'; ell(g, x + Math.cos(a) * 13, y + Math.sin(a) * 6, 4, 3); g.fill(); }
+  g.save(); g.translate(x, y - 2);
+  g.fillStyle = '#7a4a2a'; g.rotate(.5); g.fillRect(-10, -2.5, 20, 5); g.rotate(-1); g.fillRect(-10, -2.5, 20, 5); g.restore();
+  if (b.built) flame(g, x, y - 2, 1, t + b.id);
+}
+function drawHut(g, x, y, b, t) {
+  shadow(g, x, y + 2, 27, 11);
+  g.fillStyle = '#c98f55';
+  g.beginPath(); g.moveTo(x - 20, y - 14); g.lineTo(x - 20, y - 2); g.ellipse(x, y - 2, 20, 8, 0, Math.PI, 0, true); g.lineTo(x + 20, y - 14); g.closePath(); g.fill();
+  g.fillStyle = '#b57c45'; g.beginPath(); g.moveTo(x + 6, y - 14); g.lineTo(x + 20, y - 14); g.lineTo(x + 20, y - 2); g.ellipse(x, y - 2, 20, 8, 0, 0, Math.PI * .27, false); g.closePath(); g.fill();
+  const lit = b.built && (hour() >= 17.5 || hour() < 6.5) && citizens.some(c => c.home === b.id);
+  g.fillStyle = lit ? '#ffd27a' : '#5a3a22';
+  g.beginPath(); g.moveTo(x - 1, y + 5); g.lineTo(x - 1, y - 6); g.quadraticCurveTo(x + 5, y - 13, x + 11, y - 6); g.lineTo(x + 11, y + 4); g.closePath(); g.fill();
+  g.fillStyle = '#e9c46a';
+  g.beginPath(); g.moveTo(x - 28, y - 11); g.quadraticCurveTo(x - 12, y - 30, x, y - 47); g.quadraticCurveTo(x + 12, y - 30, x + 28, y - 11);
+  g.ellipse(x, y - 11, 28, 9, 0, 0, Math.PI, false); g.fill();
+  g.strokeStyle = '#cfa64a'; g.lineWidth = 1.2;
+  for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(x + k * 1.5, y - 44); g.quadraticCurveTo(x + k * 5, y - 26, x + k * 8.5, y - 4 + Math.abs(k) * -1.3); g.stroke(); }
+  g.fillStyle = '#d9a84a'; ell(g, x, y - 46, 4, 3); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(x - 24, y - 13); g.quadraticCurveTo(x - 10, y - 30, x - 2, y - 44); g.quadraticCurveTo(x - 8, y - 26, x - 12, y - 6); g.closePath(); g.fill();
+}
+function drawStorage(g, x, y, b) {
+  shadow(g, x, y + 2, 26, 11);
+  const p = { x, y: y - 14 };
+  g.fillStyle = '#a06c3c'; g.beginPath(); g.moveTo(p.x - 24, p.y + 12); g.lineTo(p.x, p.y + 24); g.lineTo(p.x + 24, p.y + 12); g.lineTo(p.x + 24, p.y + 16); g.lineTo(p.x, p.y + 28); g.lineTo(p.x - 24, p.y + 16); g.closePath(); g.fill();
+  diamond(g, p.x, p.y, 24, 12); g.fillStyle = '#d4a06a'; g.fill();
+  g.strokeStyle = 'rgba(120,80,40,.35)'; g.lineWidth = 1; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(p.x - 24 + k * 6, p.y + 12 - k * 3); g.lineTo(p.x + k * 6, p.y + 24 - k * 3); g.stroke(); }
+  if (!b.built) return;
+  const cap = storeCap() || 1;
+  const fw = S.res.wood / cap, ff = S.res.food / cap, fs = S.res.stone / cap;
+  if (fw > .02) { const n = 1 + Math.min(3, Math.floor(fw * 4)); for (let k = 0; k < n; k++) { const lx = x - 11 + (k % 2) * 4, ly = y - 8 - k * 4; g.fillStyle = '#9a6233'; g.fillRect(lx - 7, ly - 3, 14, 6); g.fillStyle = '#d9a46b'; ell(g, lx + 7, ly, 2.5, 3); g.fill(); } }
+  if (ff > .02) { g.fillStyle = '#b5824c'; g.beginPath(); g.moveTo(x - 6, y - 17); g.lineTo(x + 6, y - 17); g.lineTo(x + 4, y - 9); g.lineTo(x - 4, y - 9); g.closePath(); g.fill(); const n = 2 + Math.min(5, Math.floor(ff * 8)); for (let k = 0; k < n; k++) { g.fillStyle = '#e8414f'; ell(g, x - 4 + (k % 3) * 4, y - 18 - Math.floor(k / 3) * 3, 2.3, 2.3); g.fill(); } }
+  if (fs > .02) { const n = 1 + Math.min(4, Math.floor(fs * 6)); for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? '#9aa0a8' : '#b3b9c2'; ell(g, x + 11 + (k % 2) * 5 - 2, y - 7 - Math.floor(k / 2) * 3.5, 4, 3); g.fill(); } }
+}
+function drawFlower(g, x, y, b, t) {
+  diamond(g, x, y - 9, 16, 8); g.fillStyle = '#9b6b43'; g.fill();
+  diamond(g, x, y - 8, 13, 6.5); g.fillStyle = '#7d5434'; g.fill();
+  const r = mulberry32(b.id * 99);
+  for (let k = 0; k < 7; k++) {
+    const fx = x + (r() - .5) * 18, fy = y - 2 - r() * 10, sw = Math.sin(t * 2 + k) * 1.2;
+    g.strokeStyle = '#4c9a3f'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + sw, fy - 6); g.stroke();
+    g.fillStyle = ['#ff6fb5', '#ffd23f', '#ff5c6c', '#b07cff', '#fff'][k % 5];
+    for (let q = 0; q < 4; q++) { ell(g, fx + sw + Math.cos(q * 1.57) * 2, fy - 6 + Math.sin(q * 1.57) * 2, 1.8, 1.8); g.fill(); }
+    g.fillStyle = '#ffe9a0'; ell(g, fx + sw, fy - 6, 1.2, 1.2); g.fill();
+  }
+}
+function drawBuildingShape(g, type, x, y, b, t) {
+  if (type === 'campfire') drawCampfire(g, x, y, b, t);
+  else if (type === 'hut') drawHut(g, x, y, b, t);
+  else if (type === 'storage') drawStorage(g, x, y, b);
+  else if (type === 'flower') drawFlower(g, x, y, b, t);
+}
+function drawBuilding(g, b, t) {
+  const p = iso(b.x + .5, b.y + .5);
+  if (b.built) { drawBuildingShape(g, b.type, p.x, p.y, b, t); return; }
+  const tp = iso(b.x, b.y);
+  g.setLineDash([5, 4]); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; diamond(g, tp.x, tp.y); g.stroke(); g.setLineDash([]);
+  const k = b.progress / BUILD[b.type].work;
+  g.globalAlpha = .3 + .55 * k; drawBuildingShape(g, b.type, p.x, p.y, b, t); g.globalAlpha = 1;
+  if (b.progress > 0) { g.strokeStyle = '#a8743f'; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x - 18, p.y); g.lineTo(p.x - 18, p.y - 30); g.moveTo(p.x + 18, p.y); g.lineTo(p.x + 18, p.y - 30); g.moveTo(p.x - 20, p.y - 18); g.lineTo(p.x + 20, p.y - 18); g.stroke(); }
+}
+
+/* ---------- drawing: marukko ---------- */
+const EYE_Y = { maru: 1.0, shizuku: .85, onigiri: .7, shikaku: 1.0, kumo: .95 };
+const TOP_Y = { maru: 2.0, shizuku: 2.3, onigiri: 2.1, shikaku: 2.0, kumo: 2.05 };
+function bodyPath(g, shape, r) {
+  g.beginPath();
+  if (shape === 'maru') g.ellipse(0, -r, r * 1.06, r, 0, 0, Math.PI * 2);
+  else if (shape === 'shizuku') {
+    g.moveTo(0, -r * 2.3); g.bezierCurveTo(r * .45, -r * 1.9, r, -r * 1.5, r, -r * .95);
+    g.arc(0, -r * .95, r, 0, Math.PI, false); g.bezierCurveTo(-r, -r * 1.5, -r * .45, -r * 1.9, 0, -r * 2.3);
+  } else if (shape === 'onigiri') {
+    const P = [[0, -r * 2.15], [r * 1.18, -r * .02], [-r * 1.18, -r * .02]], rad = r * .5;
+    g.moveTo((P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2);
+    for (let k = 0; k < 3; k++) { const a = P[k], b2 = P[(k + 1) % 3]; g.arcTo(a[0], a[1], b2[0], b2[1], rad); }
+    g.closePath();
+  } else if (shape === 'shikaku') { if (g.roundRect) g.roundRect(-r, -r * 2, r * 2, r * 2, r * .5); else g.rect(-r, -r * 2, r * 2, r * 2); }
+  else if (shape === 'kumo') {
+    g.moveTo(r * .2, -r * .75); g.arc(-r * .5, -r * .75, r * .72, 0, Math.PI * 2);
+    g.moveTo(r * 1.22, -r * .75); g.arc(r * .5, -r * .75, r * .72, 0, Math.PI * 2);
+    g.moveTo(r * .75, -r * 1.3); g.arc(0, -r * 1.3, r * .75, 0, Math.PI * 2);
+    g.moveTo(r * .8, -r * .6); g.arc(0, -r * .6, r * .8, 0, Math.PI * 2);
+  }
+}
+function drawMarukko(g, x, y, c, t, opt = {}) {
+  const kid = c.age < ADULT, r = (kid ? 6.3 : 9) * (opt.scale || 1);
+  const st = opt.state || c.state, ph = t + c.id * 1.37;
+  let bob = 0, sx = 1, sy = 1;
+  if (st === 'walk') { bob = Math.abs(Math.sin(ph * 11)) * 3; const q = Math.sin(ph * 22) * .05; sx = 1 - q; sy = 1 + q; }
+  else if (st === 'work') { const q = Math.sin(ph * 14) * .09; sx = 1 + q; sy = 1 - q; }
+  else if (st === 'dance') { bob = Math.abs(Math.sin(ph * 7)) * 7; sx = 1 + Math.sin(ph * 14) * .06; sy = 2 - sx; }
+  else if (st === 'sleep') { sx = 1.25; sy = .62; }
+  else if (st === 'eat') { const q = Math.abs(Math.sin(ph * 9)) * .06; sy = 1 - q; sx = 1 + q; }
+  else { const q = Math.sin(ph * 2) * .03; sy = 1 + q; sx = 1 - q; }
+  if (!opt.noShadow) { g.fillStyle = 'rgba(30,40,20,.2)'; ell(g, x, y, r * .95 * (st === 'sleep' ? 1.3 : 1), r * .36); g.fill(); }
+  g.save();
+  g.translate(x, y - bob);
+  if (st === 'dance') g.rotate(Math.sin(ph * 7) * .18);
+  g.scale(sx * (c.dir === -1 ? -1 : 1), sy);
+  bodyPath(g, c.shape, r);
+  g.fillStyle = c.color; g.fill();
+  g.save(); g.clip();
+  g.fillStyle = 'rgba(255,255,255,.3)'; ell(g, -r * .45, -r * 1.55, r * .6, r * .42); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.09)'; ell(g, 0, r * .05, r * 1.5, r * .55); g.fill();
+  const job = kid ? null : (c.pref !== 'auto' ? c.pref : c.job), top = -r * TOP_Y[c.shape];
+  if (job === 'wood' && !opt.noAcc) { g.fillStyle = '#e8414f'; g.fillRect(-r * 2, top + r * .42, r * 4, r * .3); }
+  if (job === 'stone' && !opt.noAcc) { g.fillStyle = '#5d6470'; g.fillRect(-r * 2, top - r, r * 4, r * 1.45); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(-r * 2, top + r * .3, r * 4, r * .12); }
+  g.restore();
+  // eyes
+  const ey = -r * EYE_Y[c.shape], ex = r * .36, ew = r * (kid ? .15 : .13), eh = r * (kid ? .25 : .22);
+  g.fillStyle = '#2b2118';
+  if (st === 'sleep') {
+    g.strokeStyle = '#2b2118'; g.lineWidth = r * .1; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-ex - ew, ey); g.lineTo(-ex + ew, ey); g.moveTo(ex - ew, ey); g.lineTo(ex + ew, ey); g.stroke();
+  } else {
+    const blink = ((ph * .7) % 4) < .12;
+    const face = opt.face != null ? opt.face : c.face;
+    const h2 = blink ? eh * .15 : face === -1 ? eh * .8 : eh;
+    ell(g, -ex, ey, ew, h2); g.fill(); ell(g, ex, ey, ew, h2); g.fill();
+    if (!blink) { g.fillStyle = 'rgba(255,255,255,.85)'; ell(g, -ex - ew * .3, ey - h2 * .4, ew * .35, ew * .35); g.fill(); ell(g, ex - ew * .3, ey - h2 * .4, ew * .35, ew * .35); g.fill(); }
+    if (face === 2) { g.fillStyle = 'rgba(255,110,140,.45)'; ell(g, -r * .62, ey + r * .3, r * .18, r * .11); g.fill(); ell(g, r * .62, ey + r * .3, r * .18, r * .11); g.fill(); }
+    if (face <= 0) {
+      g.strokeStyle = '#2b2118'; g.lineWidth = r * .08; g.lineCap = 'round';
+      g.beginPath(); g.arc(0, ey + r * .42, r * .14, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+      if (face === -1) { g.beginPath(); g.moveTo(-ex - ew * 1.4, ey - eh * 1.7); g.lineTo(-ex + ew * 1.2, ey - eh * 1.2); g.moveTo(ex + ew * 1.4, ey - eh * 1.7); g.lineTo(ex - ew * 1.2, ey - eh * 1.2); g.stroke(); }
+      else { g.beginPath(); g.moveTo(-ex - ew * 1.3, ey - eh * 1.2); g.lineTo(-ex + ew * 1.2, ey - eh * 1.7); g.moveTo(ex + ew * 1.3, ey - eh * 1.2); g.lineTo(ex - ew * 1.2, ey - eh * 1.7); g.stroke(); }
+    }
+  }
+  // accessories
+  if (!opt.noAcc) {
+    if (job === 'food') {
+      g.strokeStyle = '#3a8a3a'; g.lineWidth = r * .1; g.beginPath(); g.moveTo(0, top + r * .1); g.quadraticCurveTo(r * .05, top - r * .25, r * .1, top - r * .4); g.stroke();
+      g.fillStyle = '#4cc24c'; g.save(); g.translate(r * .1, top - r * .4); g.rotate(-.6); ell(g, r * .28, 0, r * .32, r * .15); g.fill(); g.restore();
+    } else if (job === 'build') {
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.ellipse(0, top + r * .5, r * .82, r * .62, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#e8b400'; g.fillRect(-r * 1.02, top + r * .42, r * 2.04, r * .2);
+      g.fillStyle = 'rgba(255,255,255,.4)'; ell(g, -r * .3, top + r * .1, r * .2, r * .12); g.fill();
+    } else if (job === 'wood') {
+      g.fillStyle = '#e8414f'; g.beginPath(); g.moveTo(r * .85, top + r * .55); g.lineTo(r * 1.3, top + r * .35); g.lineTo(r * 1.25, top + r * .8); g.closePath(); g.fill();
+    }
+  }
+  g.restore();
+  // carry
+  if (c.carry && !opt.noAcc) {
+    const cy = y - bob - r * TOP_Y[c.shape] * sy - 6;
+    if (c.carry.res === 'wood') { g.fillStyle = '#9a6233'; g.fillRect(x - 7, cy - 3, 14, 5); g.fillStyle = '#d9a46b'; ell(g, x + 7, cy - .5, 2, 2.5); g.fill(); }
+    else if (c.carry.res === 'stone') { g.fillStyle = '#a5abb3'; ell(g, x, cy, 5, 4); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; ell(g, x - 1.5, cy - 1.5, 1.6, 1); g.fill(); }
+    else { for (let k = 0; k < 3; k++) { g.fillStyle = '#e8414f'; ell(g, x - 3 + k * 3, cy - (k === 1 ? 2 : 0), 2.4, 2.4); g.fill(); } }
+  }
+}
+
+/* ---------- render ---------- */
+function render() {
+  const t = realTime;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#3b8fd9'; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(DPR * cam.zoom, 0, 0, DPR * cam.zoom, DPR * (W / 2 - cam.x * cam.zoom), DPR * (H / 2 - cam.y * cam.zoom));
+  drawTerrain(t);
+
+  // highlight tiles
+  if (placing && hoverTile) {
+    const ok = canPlace(hoverTile.x, hoverTile.y), p = iso(hoverTile.x, hoverTile.y);
+    diamond(ctx, p.x, p.y); ctx.fillStyle = ok ? 'rgba(120,255,120,.35)' : 'rgba(255,90,90,.4)'; ctx.fill();
+  }
+  if (selected && selected.kind === 'b') { const b = bById(selected.id); if (b) { const p = iso(b.x, b.y); diamond(ctx, p.x, p.y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke(); } }
+
+  // drawables
+  const a = s2w(-60, -80), bnd = s2w(W + 60, H + 80);
+  const inView = (p) => p.x > a.x && p.x < bnd.x && p.y > a.y && p.y < bnd.y;
+  const list = [];
+  for (let i = 0; i < N * N; i++) {
+    const o = objs[i]; if (!o) continue;
+    const x = i % N, y = (i / N) | 0, p = iso(x + .5, y + .5);
+    if (inView(p)) list.push([x + y + 1, 0, o, p]);
+  }
+  for (const b of buildings) { const p = iso(b.x + .5, b.y + .5); if (inView(p)) list.push([b.x + b.y + 1, 1, b, p]); }
+  for (const c of citizens) { if (c.inside) continue; const p = iso(c.x, c.y); if (inView(p)) list.push([c.x + c.y, 2, c, p]); }
+  list.sort((u, v) => u[0] - v[0]);
+  for (const [, k, e, p] of list) {
+    if (k === 0) { if (e.type === 'tree') drawTree(ctx, p.x, p.y, e, t); else if (e.type === 'bush') drawBush(ctx, p.x, p.y, e); else drawRock(ctx, p.x, p.y, e); }
+    else if (k === 1) drawBuilding(ctx, e, t);
+    else {
+      if (selected && selected.kind === 'c' && selected.id === e.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ell(ctx, p.x, p.y, 13, 6); ctx.stroke(); ctx.setLineDash([]); }
+      drawMarukko(ctx, p.x, p.y, e, t);
+    }
+  }
+  if (placing && hoverTile && canPlace(hoverTile.x, hoverTile.y)) {
+    const p = iso(hoverTile.x + .5, hoverTile.y + .5);
+    ctx.globalAlpha = .6; drawBuildingShape(ctx, placing, p.x, p.y, { id: 0, built: true }, t); ctx.globalAlpha = 1;
+  }
+
+  // particles (world)
+  for (const q of particles) {
+    const al = clamp(q.life / q.max, 0, 1);
+    if (q.k === 'smoke') { ctx.fillStyle = `rgba(230,230,235,${al * .45})`; ell(ctx, q.x, q.y, q.s * (2 - al), q.s * (2 - al)); ctx.fill(); }
+    else if (q.k === 'star') { ctx.fillStyle = q.c; ctx.globalAlpha = al; starPath(ctx, q.x, q.y, 3.2); ctx.fill(); ctx.globalAlpha = 1; }
+    else if (q.k === 'bigstar') { ctx.fillStyle = '#ffd23f'; ctx.globalAlpha = Math.min(1, al * 2); starPath(ctx, q.x, q.y, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    else if (q.k === 'heart') { ctx.fillStyle = `rgba(255,100,150,${al})`; heartPath(ctx, q.x, q.y, 4); ctx.fill(); }
+    else if (q.k === 'dust') { ctx.fillStyle = `rgba(200,170,120,${al * .8})`; ell(ctx, q.x, q.y, q.s, q.s); ctx.fill(); }
+    else if (q.k === 'chip') { ctx.fillStyle = q.c; ctx.globalAlpha = al; ctx.fillRect(q.x - 1.5, q.y - 1.5, 3, 3); ctx.globalAlpha = 1; }
+  }
+
+  // night
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  drawLighting();
+
+  // screen-space overlays
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const b of buildings) {
+    const p = w2s(iso(b.x + .5, b.y + .5).x, iso(b.x + .5, b.y + .5).y);
+    if (p.x < -50 || p.x > W + 50 || p.y < -50 || p.y > H + 80) continue;
+    if (!b.built) {
+      const cost = BUILD[b.type].cost, k = b.progress / BUILD[b.type].work;
+      const ready = Object.keys(cost).every(m => b.delivered[m] >= cost[m]);
+      const label = ready ? `🔨 ${Math.floor(k * 100)}%` : Object.keys(cost).map(m => `${RES_ICON[m]}${b.delivered[m]}/${cost[m]}`).join(' ');
+      ctx.font = 'bold 11px sans-serif';
+      const w = ctx.measureText(label).width + 14, by = p.y - 52 * cam.zoom - 6;
+      roundBox(ctx, p.x - w / 2, by - 9, w, 18, 9, 'rgba(74,59,42,.85)');
+      ctx.fillStyle = '#fff'; ctx.fillText(label, p.x, by + .5);
+    } else if (b.type === 'hut' && citizens.some(c => c.inside && c.home === b.id)) {
+      for (let k = 0; k < 3; k++) { const ph = (realTime * .6 + k / 3) % 1; ctx.fillStyle = `rgba(255,255,255,${1 - ph})`; ctx.font = `bold ${10 + ph * 6}px sans-serif`; ctx.fillText('z', p.x + 12 * cam.zoom + ph * 14, p.y - 48 * cam.zoom - ph * 20); }
+    }
+  }
+  ctx.font = 'bold 12px sans-serif';
+  for (const c of citizens) {
+    if (c.inside) continue;
+    const ip = iso(c.x, c.y), p = w2s(ip.x, ip.y);
+    if (p.x < -60 || p.x > W + 60 || p.y < -60 || p.y > H + 60) continue;
+    const r = (c.age < ADULT ? 6.3 : 9) * TOP_Y[c.shape];
+    const hy = p.y - (r + 8) * cam.zoom;
+    const isSel = selected && selected.kind === 'c' && selected.id === c.id;
+    if (c.sleeping && !c.bubble) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('z', p.x + 8 + Math.sin(realTime * 2 + c.id) * 2, hy - 4); ctx.font = 'bold 12px sans-serif'; }
+    if (c.bubble && cam.zoom > .55) bubble(ctx, p.x, hy - 4, c.bubble.text);
+    else if (isSel) { const w = ctx.measureText(c.name).width + 14; roundBox(ctx, p.x - w / 2, hy - 22, w, 18, 9, 'rgba(255,138,61,.95)'); ctx.fillStyle = '#fff'; ctx.fillText(c.name, p.x, hy - 13); }
+  }
+  for (const q of particles) {
+    if (q.k !== 'text') continue;
+    const p = w2s(q.x, q.y), al = clamp(q.life / q.max * 1.6, 0, 1);
+    ctx.globalAlpha = al; ctx.font = 'bold 13px sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(60,40,20,.7)'; ctx.strokeText(q.text, p.x, p.y); ctx.fillStyle = q.c; ctx.fillText(q.text, p.x, p.y); ctx.globalAlpha = 1;
+  }
+}
+function roundBox(g, x, y, w, h, r, fill) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fillStyle = fill; g.fill(); }
+function bubble(g, x, y, text) {
+  g.font = 'bold 12px sans-serif';
+  const w = g.measureText(text).width + 16, h = 22, bx = x - w / 2, by = y - h - 6;
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); if (g.roundRect) g.roundRect(bx, by + 2, w, h, 11); else g.rect(bx, by + 2, w, h); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); if (g.roundRect) g.roundRect(bx, by, w, h, 11); else g.rect(bx, by, w, h); g.fill();
+  g.beginPath(); g.moveTo(x - 5, by + h - 1); g.lineTo(x, by + h + 6); g.lineTo(x + 5, by + h - 1); g.fill();
+  g.fillStyle = '#4a3b2a'; g.fillText(text, x, by + h / 2 + .5);
+}
+function starPath(g, x, y, r) { g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr2 = k % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } g.closePath(); }
+function heartPath(g, x, y, s) { g.beginPath(); g.moveTo(x, y + s); g.bezierCurveTo(x - s * 2, y - s * .5, x - s, y - s * 2, x, y - s * .8); g.bezierCurveTo(x + s, y - s * 2, x + s * 2, y - s * .5, x, y + s); g.fill(); }
+function darkness() {
+  const h = hour();
+  if (h >= 6.5 && h < 17) return 0;
+  if (h >= 17 && h < 20.5) return (h - 17) / 3.5 * .58;
+  if (h >= 20.5 || h < 4.5) return .58;
+  return (1 - (h - 4.5) / 2) * .58;
+}
+function drawLighting() {
+  const h = hour(), dk = darkness();
+  const dusk = h >= 16 && h < 19.5 ? Math.sin((h - 16) / 3.5 * Math.PI) : h >= 4.5 && h < 7 ? Math.sin((h - 4.5) / 2.5 * Math.PI) * .6 : 0;
+  if (dusk > 0) { ctx.fillStyle = `rgba(255,130,70,${dusk * .16})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (dk <= 0.01) return;
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.globalCompositeOperation = 'source-over';
+  lctx.clearRect(0, 0, lc.width, lc.height);
+  lctx.fillStyle = `rgba(18,22,68,${dk})`; lctx.fillRect(0, 0, lc.width, lc.height);
+  lctx.globalCompositeOperation = 'destination-out';
+  const lights = [];
+  for (const b of buildings) {
+    if (!b.built) continue;
+    const ip = iso(b.x + .5, b.y + .5);
+    if (b.type === 'campfire') lights.push([ip.x, ip.y - 8, 150 + Math.sin(realTime * 9 + b.id) * 6]);
+    if (b.type === 'hut' && citizens.some(c => c.home === b.id)) lights.push([ip.x + 6, ip.y - 2, 42]);
+  }
+  for (const [x, y, rad] of lights) {
+    const p = w2s(x, y), px = p.x * DPR, py = p.y * DPR, R = rad * cam.zoom * DPR;
+    if (px < -R || px > lc.width + R || py < -R || py > lc.height + R) continue;
+    const gr = lctx.createRadialGradient(px, py, 0, px, py, R);
+    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.45, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.fillStyle = gr; lctx.fillRect(px - R, py - R, R * 2, R * 2);
+  }
+  ctx.drawImage(lc, 0, 0);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, y, rad] of lights) {
+    const p = w2s(x, y), px = p.x * DPR, py = p.y * DPR, R = rad * .6 * cam.zoom * DPR;
+    if (px < -R || px > cv.width + R || py < -R || py > cv.height + R) continue;
+    const gr = ctx.createRadialGradient(px, py, 0, px, py, R);
+    gr.addColorStop(0, `rgba(255,150,60,${.28 * dk / .58})`); gr.addColorStop(1, 'rgba(255,150,60,0)');
+    ctx.fillStyle = gr; ctx.fillRect(px - R, py - R, R * 2, R * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- placement ---------- */
+function canPlace(x, y) {
+  if (!inMap(x, y)) return false;
+  const i = idx(x, y);
+  return tiles[i] >= SAND && reach[i] && !bAt(x, y);
+}
+function tryPlace(x, y) {
+  if (!canPlace(x, y)) { toast('そこには置けないよ'); return; }
+  const b = addBuilding(placing, x, y, false);
+  const p = iso(x + .5, y + .5); sparkle(p.x, p.y - 6, 6);
+  const d = BUILD[placing];
+  const lack = Object.keys(d.cost).filter(m => S.res[m] < d.cost[m]);
+  toast(`${d.icon} ${d.name}の設計図を置いたよ${lack.length ? `（${lack.map(m => RES_NAME[m]).join('・')}が足りないので集めてから建てるね）` : ''}`);
+  log(`📐 ${d.name}の設計図を置いた`);
+  manageJobs();
+}
+function startPlacing(type) {
+  placing = type; closeSheet(); select(null);
+  $('#placeText').textContent = `${BUILD[type].icon} ${BUILD[type].name}：置きたい場所をタップ`;
+  $('#placeBar').style.display = 'flex';
+}
+function stopPlacing() { placing = null; hoverTile = null; $('#placeBar').style.display = 'none'; }
+
+/* ---------- input ---------- */
+const pointers = new Map();
+let drag = null, pinch = null, moved = false;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; moved = false; }
+  else if (pointers.size === 2) {
+    const [p1, p2] = [...pointers.values()];
+    pinch = { d: dist(p1.x, p1.y, p2.x, p2.y), zoom: cam.zoom }; drag = null; moved = true;
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' && placing) hoverTile = s2t(e.clientX, e.clientY);
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) {
+    const [p1, p2] = [...pointers.values()];
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    zoomAt(mx, my, pinch.zoom * dist(p1.x, p1.y, p2.x, p2.y) / pinch.d);
+  } else if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) > 8) { moved = true; follow = null; }
+    if (moved) { cam.x = drag.cx - dx / cam.zoom; cam.y = drag.cy - dy / cam.zoom; clampCam(); }
+  }
+});
+function endPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 1) { const p = [...pointers.values()][0]; drag = { x: p.x, y: p.y, cx: cam.x, cy: cam.y }; }
+  if (pointers.size === 0) { if (!moved && e.type === 'pointerup') handleTap(e.clientX, e.clientY); drag = null; }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, cam.zoom * Math.exp(-e.deltaY * .0015)); }, { passive: false });
+function zoomAt(sx, sy, z) {
+  const before = s2w(sx, sy);
+  cam.zoom = clamp(z, .35, 3);
+  cam.x = before.x - (sx - W / 2) / cam.zoom; cam.y = before.y - (sy - H / 2) / cam.zoom;
+  clampCam();
+}
+function handleTap(sx, sy) {
+  if (placing) { const t = s2t(sx, sy); hoverTile = t; tryPlace(t.x, t.y); return; }
+  // citizen hit
+  let best = null, bd = 1e9;
+  for (const c of citizens) {
+    if (c.inside) continue;
+    const ip = iso(c.x, c.y), p = w2s(ip.x, ip.y - (c.age < ADULT ? 6 : 9));
+    const d = dist(p.x, p.y, sx, sy), lim = Math.max(18, 14 * cam.zoom);
+    if (d < lim && d < bd) { bd = d; best = c; }
+  }
+  if (best) { select({ kind: 'c', id: best.id }); return; }
+  const t = s2t(sx, sy);
+  // 建物は少し上の方をタップしても反応するように
+  let b = bAt(t.x, t.y);
+  if (!b) { const t2 = s2t(sx, sy + 18 * cam.zoom); b = bAt(t2.x, t2.y); }
+  if (b) { select({ kind: 'b', id: b.id }); return; }
+  if (inMap(t.x, t.y) && objs[idx(t.x, t.y)]) {
+    const o = objs[idx(t.x, t.y)];
+    const nm = { tree: '🌳 木', bush: '🍓 木の実', rock: '🪨 岩' }[o.type];
+    toast(o.amt > 0 ? `${nm}：のこり ${o.amt}` : `${nm}：いまは生えなおし中`);
+  }
+  select(null);
+}
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === ' ') { setSpeed(speed === 0 ? 1 : 0); e.preventDefault(); }
+  if (e.key === '1') setSpeed(1); if (e.key === '2') setSpeed(2); if (e.key === '3') setSpeed(4);
+  if (e.key === 'Escape') { stopPlacing(); select(null); closeSheet(); }
+});
+
+/* ---------- UI ---------- */
+function setSpeed(s) { speed = s; document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
+document.querySelectorAll('#speed button').forEach(b => b.onclick = () => setSpeed(+b.dataset.s));
+$('#placeCancel').onclick = stopPlacing;
+
+function toast(msg, big) {
+  const el = document.createElement('div'); el.className = 'toast' + (big ? ' big' : ''); el.textContent = msg;
+  const box = $('#toasts'); box.appendChild(el);
+  while (box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(-6px)'; }, 3000);
+  setTimeout(() => el.remove(), 3500);
+}
+function log(msg) { S.log.unshift([S.day, msg]); if (S.log.length > 150) S.log.pop(); }
+function calText() { const [ic, nm] = SEASONS[season()]; return `${ic} ${year()}年目 ${nm} ${((S.day - 1) % SEASON_DAYS) + 1}日目`; }
+function clockIcon() { const h = hour(); return h >= 6 && h < 17 ? '☀️' : h >= 17 && h < 20 ? '🌇' : '🌙'; }
+function updateHUD() {
+  const cap = storeCap();
+  const set = (id, v, sub, full) => { const el = $(id); el.querySelector('b').textContent = v; el.querySelector('small').textContent = sub; el.classList.toggle('full', !!full); };
+  set('#cPop', citizens.length, '/' + housingCap(), citizens.length > housingCap());
+  set('#cFood', Math.floor(S.res.food), '/' + cap, S.res.food < citizens.length);
+  set('#cWood', Math.floor(S.res.wood), '/' + cap, S.res.wood >= cap);
+  set('#cStone', Math.floor(S.res.stone), '/' + cap, S.res.stone >= cap);
+  const j = Math.round(avgHappy());
+  $('#cJoy').firstChild.textContent = (j >= 68 ? '😊' : j >= 45 ? '🙂' : j >= 25 ? '😟' : '😣') + ' ';
+  set('#cJoy', j, '%', j < 30);
+  const h = hour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 6) * 10;
+  $('#cTime').textContent = `${calText()}  ${clockIcon()} ${hh}:${String(mm).padStart(2, '0')}`;
+}
+
+/* --- hints --- */
+const HINTS = [
+  { t: '🏗「建てる」から <b>わらの家</b> を置いてみよう。国民が材料を運んで建ててくれるよ', ok: () => buildings.some(b => b.type === 'hut' && b.built) },
+  { t: '家があると国民はうれしい！空きがあると <b>赤ちゃん</b> が生まれるよ。家をもう少し増やそう', ok: () => housingCap() >= 9 },
+  { t: '📦 <b>置き場</b> を建てると、たくさん物を置けるようになるよ', ok: () => buildings.some(b => b.type === 'storage' && b.built) },
+  { t: '📜「法律」をひとつ決めてみよう。どの法律にも良いところと悪いところがあるよ', ok: () => Object.values(S.laws).some(Boolean) },
+  { t: '🌷 <b>花だん</b> で国をかざろう。近くの国民がうれしくなるよ', ok: () => buildings.some(b => b.type === 'flower' && b.built) },
+  { t: '👥 国民を <b>15人</b> にしよう', ok: () => citizens.length >= 15 },
+];
+function updateHint() {
+  if (!S) return;
+  while (S.hint < HINTS.length && HINTS[S.hint].ok()) {
+    S.hint++;
+    toast('✅ やることメモ達成！', true);
+  }
+  const el = $('#hint');
+  el.style.display = 'block';
+  el.classList.toggle('min', !!S.hintMin);
+  $('#hintMin').textContent = S.hintMin ? '＋' : 'ー';
+  $('#hintBody').innerHTML = S.hint < HINTS.length ? HINTS[S.hint].t : '🎉 ここからは自由に国をつくろう！<br><small>（次の時代「農耕」はつぎのアップデートで！）</small>';
+}
+$('#hintMin').onclick = () => { S.hintMin = !S.hintMin; updateHint(); };
+
+/* --- sheet --- */
+let sheetKind = null;
+function openSheet(kind) {
+  if (sheetKind === kind) { closeSheet(); return; }
+  stopPlacing();
+  sheetKind = kind;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.p === kind));
+  $('#sheet').classList.add('open');
+  renderSheet();
+}
+function closeSheet() { sheetKind = null; $('#sheet').classList.remove('open'); document.querySelectorAll('#nav button').forEach(b => b.classList.remove('on')); }
+$('#sheetClose').onclick = closeSheet;
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { select(null); openSheet(b.dataset.p); });
+function costHTML(cost) { return Object.keys(cost).map(m => `<span class="${S.res[m] < cost[m] ? 'lack' : ''}">${RES_ICON[m]}${cost[m]}</span>`).join(' '); }
+function faceEmoji(c) { return c.sleeping ? '😴' : ['😣', '😟', '🙂', '😊'][c.face + 1]; }
+function renderSheet() {
+  const body = $('#sheetBody'), title = $('#sheetTitle');
+  if (sheetKind === 'build') {
+    title.textContent = '🏗 建てる';
+    body.innerHTML = `<p class="note">建物を選んで、置きたい場所をタップ。材料が足りなくても設計図は置けるよ。国民が材料を集めて建ててくれる！</p><div class="cards">` +
+      Object.keys(BUILD).map(k => { const d = BUILD[k]; return `<button class="card" data-b="${k}"><div class="ic">${d.icon}</div><div class="nm">${d.name}</div><div class="cost">${costHTML(d.cost)}</div><div class="ds">${d.desc}</div></button>`; }).join('') + `</div>`;
+    body.querySelectorAll('[data-b]').forEach(el => el.onclick = () => startPlacing(el.dataset.b));
+  } else if (sheetKind === 'laws') {
+    title.textContent = '📜 法律';
+    body.innerHTML = `<p class="note">法律はいつでも変えられるよ。どの法律にも良いところと悪いところがある。あなたの国に合うルールを探そう！</p>` +
+      LAWS.map(L => `<div class="law ${S.laws[L.id] ? 'on' : ''}"><div class="ic">${L.icon}</div><div class="bd"><div class="nm">${L.name}</div><div class="ds">${L.desc}</div>${L.good.map(g => `<span class="tag g">▲ ${g}</span>`).join('')}${L.bad.map(g => `<span class="tag b">▼ ${g}</span>`).join('')}</div><button class="sw ${S.laws[L.id] ? 'on' : ''}" data-l="${L.id}" aria-label="${L.name}"></button></div>`).join('');
+    body.querySelectorAll('[data-l]').forEach(el => el.onclick = () => toggleLaw(el.dataset.l));
+  } else if (sheetKind === 'people') {
+    title.textContent = `👥 国民（${citizens.length}人）`;
+    const cnt = { food: 0, wood: 0, stone: 0, build: 0 }, kids = citizens.filter(c => c.age < ADULT).length;
+    for (const c of citizens) if (c.age >= ADULT) cnt[c.pref !== 'auto' ? c.pref : c.job]++;
+    body.innerHTML = `<div class="stats"><div class="stat"><div class="v">${cnt.food}</div><div class="l">🍓 採集</div></div><div class="stat"><div class="v">${cnt.wood}</div><div class="l">🪓 木こり</div></div><div class="stat"><div class="v">${cnt.stone}</div><div class="l">⛏ 石切り</div></div><div class="stat"><div class="v">${cnt.build}</div><div class="l">🔨 大工</div></div><div class="stat"><div class="v">${kids}</div><div class="l">🧒 こども</div></div><div class="stat"><div class="v">${Math.round(avgHappy())}%</div><div class="l">😊 幸福度</div></div></div>
+      <p class="note">仕事はふだん「おまかせ」で、国に必要な仕事を自分たちで選ぶよ。国民をタップすると、仕事を指定することもできる。</p><div class="list">` +
+      [...citizens].sort((a, b) => a.happy - b.happy).map(c => `<div class="it" data-c="${c.id}"><canvas width="68" height="68" style="width:34px;height:34px" data-av="${c.id}"></canvas><div><div class="nm">${esc(c.name)} <small style="color:var(--sub);font-weight:normal">${c.age}さい</small></div><div class="sb">${c.age < ADULT ? '🧒 こども' : JOBS[c.pref !== 'auto' ? c.pref : c.job].icon + ' ' + JOBS[c.pref !== 'auto' ? c.pref : c.job].name}${c.pref !== 'auto' ? '（指定）' : ''} ・ ${doingText(c)}</div></div><div class="face">${faceEmoji(c)}</div></div>`).join('') + `</div>`;
+    body.querySelectorAll('[data-av]').forEach(cvs => drawAvatar(cvs, cById(+cvs.dataset.av)));
+    body.querySelectorAll('[data-c]').forEach(el => el.onclick = () => { const c = cById(+el.dataset.c); if (!c) return; closeSheet(); centerOn(c.x, c.y); select({ kind: 'c', id: c.id }); });
+  } else if (sheetKind === 'log') {
+    title.textContent = '📖 できごと';
+    body.innerHTML = `<div class="stats"><div class="stat"><div class="v">${S.day}</div><div class="l">📅 建国からの日数</div></div><div class="stat"><div class="v">${S.born}</div><div class="l">👶 生まれた子</div></div><div class="stat"><div class="v">${S.peak}</div><div class="l">👑 最大人口</div></div></div>` +
+      (S.log.length ? S.log.map(([d, m]) => `<div class="logit"><span class="d">${d}日目</span><span>${esc(m)}</span></div>`).join('') : '<p class="note">まだなにも起きていないよ</p>');
+  } else if (sheetKind === 'menu') {
+    title.textContent = '⚙️ メニュー';
+    body.innerHTML = `<p class="note">国の名前</p><div class="btns" style="margin-top:0"><b style="font-size:18px">👑 ${esc(S.name)}</b><button class="btn" id="mRename">名前を変える</button></div>
+      <p class="note" style="margin-top:16px">あそびかた</p><div class="note" style="color:var(--ink)">・ドラッグでマップを動かす／ピンチ・ホイールで拡大縮小<br>・国民や建物をタップするとくわしく見られる<br>・⏸▶⏩⏭ で時間の進み方を変えられる（キーボード：Space / 1 / 2 / 3）<br>・ゲームは自動でセーブされるよ</div>
+      <div class="btns"><button class="btn pri" id="mSave">💾 いまセーブする</button><button class="btn danger" id="mReset">🔄 はじめからやり直す</button></div><p class="note" style="margin-top:14px">まるっこ王国 v0.1「ちいさな集落」</p>`;
+    $('#mRename').onclick = () => ask('国の新しい名前は？', S.name, v => { if (v) { S.name = v.slice(0, 14); renderSheet(); toast(`👑 国の名前が「${S.name}」になった！`); log(`👑 国の名前が「${S.name}」になった`); } });
+    $('#mSave').onclick = () => { save(); toast('💾 セーブしたよ'); };
+    $('#mReset').onclick = () => confirmBox('いまの国は消えてしまうよ。本当にはじめからやり直す？', () => { localStorage.removeItem(SAVE_KEY); location.reload(); });
+  }
+}
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+function toggleLaw(id) {
+  const L = LAWS.find(l => l.id === id), on = !S.laws[id];
+  S.laws[id] = on;
+  if (on && L.ex && S.laws[L.ex]) { S.laws[L.ex] = false; toast(`「${LAWS.find(l => l.id === L.ex).name}」はやめたよ（いっしょには使えない）`); }
+  toast(on ? `📜 法律「${L.name}」をはじめた！` : `📜 法律「${L.name}」をやめた`);
+  log(on ? `📜 法律「${L.name}」をはじめた` : `📜 法律「${L.name}」をやめた`);
+  const reacts = on ? L.react : ['あれ？', 'そっかー', 'ふーん'];
+  for (const c of citizens) if (!c.inside && rand() < .5) say(c, pick(reacts), 3);
+  renderSheet(); updateHint();
+}
+function drawAvatar(cvs, c) {
+  if (!c) return;
+  const g = cvs.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cvs.width, cvs.height);
+  const s = cvs.width / 34;
+  g.setTransform(s, 0, 0, s, 0, 0);
+  const sc = c.age < ADULT ? 1.6 : 1.3;
+  drawMarukko(g, 17, 30, c, realTime, { scale: sc, state: 'idle', noShadow: true });
+}
+function doingText(c) {
+  const t = c.task;
+  if (!t) return 'ひとやすみ';
+  if (t.type === 'gather') { const nm = { food: '木の実', wood: '木', stone: '石' }[t.res]; return t.phase === 'go' ? `${nm}をとりに行く` : t.phase === 'work' ? (t.res === 'wood' ? '木を切っている' : t.res === 'stone' ? '石を切り出している' : '木の実をつんでいる') : `${nm}を運んでいる`; }
+  if (t.type === 'fetch') return t.phase === 'toStore' ? `${RES_NAME[t.m]}をとりに行く` : `${RES_NAME[t.m]}を現場に運んでいる`;
+  if (t.type === 'construct') { const b = bById(t.b); return b ? `${BUILD[b.type].name}を建てている` : '建てている'; }
+  if (t.type === 'eat') return 'ごはんを食べている';
+  if (t.type === 'sleep') return t.phase === 'go' ? 'ねどこに向かっている' : c.inside ? 'おうちでねている' : 'たき火のそばでねている';
+  if (t.type === 'party') return 'たき火でおどっている';
+  if (t.type === 'wander') return t.kid ? 'あそんでいる' : 'のんびりしている';
+  return '';
+}
+
+/* --- selection / info card --- */
+function select(s) {
+  selected = s;
+  if (s) closeSheet();
+  if (!s) follow = null;
+  renderInfo(true);
+}
+let infoKey = '';
+function renderInfo(force) {
+  const el = $('#info');
+  if (!selected) { el.style.display = 'none'; infoKey = ''; return; }
+  if (selected.kind === 'c') {
+    const c = cById(selected.id); if (!c) { select(null); return; }
+    const key = 'c' + c.id + c.pref + (follow === c.id) + c.name;
+    const bar = (v, col) => `<div class="bar"><i style="width:${clamp(v, 0, 100)}%;background:${col}"></i></div>`;
+    const home = c.home && bById(c.home);
+    const dyn = `<div class="doing">💭 ${doingText(c)}</div>
+      <div class="brow"><span class="l">${faceEmoji(c)} 幸福</span>${bar(c.happy, c.happy > 60 ? '#3fae4a' : c.happy > 35 ? '#ffc93c' : '#e2553f')}<span>${Math.round(c.happy)}</span></div>
+      <div class="brow"><span class="l">🍎 おなか</span>${bar(100 - c.hunger, '#ff8a3d')}<span>${Math.round(100 - c.hunger)}</span></div>
+      <div class="brow"><span class="l">⚡ げんき</span>${bar(c.energy, '#4aa3ff')}<span>${Math.round(c.energy)}</span></div>
+      <div class="reasons">${c.reasons.map(([n, t]) => `<span class="tag ${n >= 0 ? 'g' : 'b'}">${n >= 0 ? '+' : ''}${n} ${t}</span>`).join('')}</div>`;
+    if (force || key !== infoKey) {
+      infoKey = key;
+      el.innerHTML = `<div class="top"><canvas width="96" height="96" style="width:48px;height:48px" id="infoAv"></canvas><div><div class="nm">${esc(c.name)}</div><div class="sb">${c.age}さい ・ ${c.age < ADULT ? '🧒 こども' : JOBS[c.pref !== 'auto' ? c.pref : c.job].icon + ' ' + JOBS[c.pref !== 'auto' ? c.pref : c.job].name} ・ ${home ? '🛖 家あり' : '🏕 家なし'}</div></div><button class="x" id="infoX">✕</button></div>
+        <div id="infoDyn">${dyn}</div>
+        ${c.age >= ADULT ? `<div class="note" style="margin:10px 0 0">仕事を選ぶ</div><div class="jobs">${Object.keys(JOBS).map(k => `<button data-j="${k}" class="${c.pref === k ? 'on' : ''}">${JOBS[k].icon} ${JOBS[k].name}</button>`).join('')}</div>` : ''}
+        <div class="btns"><button class="btn" id="infoFollow">${follow === c.id ? '📍 追いかけ中' : '📍 追いかける'}</button><button class="btn" id="infoRename">✏️ 名前を変える</button></div>`;
+      $('#infoX').onclick = () => select(null);
+      $('#infoFollow').onclick = () => { follow = follow === c.id ? null : c.id; renderInfo(true); };
+      $('#infoRename').onclick = () => ask(`${c.name}の新しい名前は？`, c.name, v => { if (v) { c.name = v.slice(0, 10); renderInfo(true); } });
+      el.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { c.pref = b.dataset.j; if (c.pref !== 'auto') c.job = c.pref; say(c, b.dataset.j === 'auto' ? 'まかせて！' : 'わかった！'); renderInfo(true); });
+    } else $('#infoDyn').innerHTML = dyn;
+    drawAvatar($('#infoAv'), c);
+  } else {
+    const b = bById(selected.id); if (!b) { select(null); return; }
+    const d = BUILD[b.type], key = 'b' + b.id + b.built;
+    const cost = d.cost;
+    const dyn = b.built
+      ? (d.cap ? `<div class="note" style="margin:8px 0 4px">住んでいる国民（${residents(b).length}/${d.cap}）</div><div>${residents(b).map(c => `<span class="tag g">${faceEmoji(c)} ${esc(c.name)}</span>`).join('') || '<span class="note">まだだれも住んでいないよ</span>'}</div>` : '')
+        + (d.store ? `<div class="note" style="margin-top:8px">国全体で置ける量：${storeCap()}（この建物 +${d.store}）</div>` : '')
+      : `<div class="doing">🚧 建設中</div><div class="brow"><span class="l">材料</span><span>${Object.keys(cost).map(m => `${RES_ICON[m]} ${b.delivered[m]}/${cost[m]}`).join('　')}</span></div><div class="brow"><span class="l">🔨 進み</span><div class="bar"><i style="width:${b.progress / d.work * 100}%;background:#ff8a3d"></i></div></div>`;
+    if (force || key !== infoKey) {
+      infoKey = key;
+      el.innerHTML = `<div class="top"><div style="font-size:36px">${d.icon}</div><div><div class="nm">${d.name}</div><div class="sb">${b.built ? '完成' : '設計図'}</div></div><button class="x" id="infoX">✕</button></div>
+        <div class="note" style="margin:8px 0 0">${d.desc}</div><div id="infoDyn">${dyn}</div>
+        <div class="btns"><button class="btn danger" id="infoDel">${b.built ? '🗑 こわす（材料が半分もどる）' : '🗑 設計図をとりけす'}</button></div>`;
+      $('#infoX').onclick = () => select(null);
+      $('#infoDel').onclick = () => { if (removeBuilding(b)) { toast(`${d.icon} ${d.name}を${b.built ? 'こわした' : 'とりけした'}`); select(null); } };
+    } else $('#infoDyn').innerHTML = dyn;
+  }
+  el.style.display = 'block';
+}
+
+/* --- modal --- */
+function confirmBox(text, yes) {
+  $('#modalText').textContent = text; $('#modalInput').style.display = 'none';
+  $('#modalBtns').innerHTML = '<button class="btn" id="mdNo">やめる</button><button class="btn pri" id="mdYes">はい</button>';
+  $('#modal').style.display = 'flex';
+  $('#mdNo').onclick = () => $('#modal').style.display = 'none';
+  $('#mdYes').onclick = () => { $('#modal').style.display = 'none'; yes(); };
+}
+function ask(text, def, cb) {
+  $('#modalText').textContent = text; const inp = $('#modalInput'); inp.style.display = 'block'; inp.value = def;
+  $('#modalBtns').innerHTML = '<button class="btn" id="mdNo">やめる</button><button class="btn pri" id="mdYes">けってい</button>';
+  $('#modal').style.display = 'flex'; setTimeout(() => inp.focus(), 50);
+  $('#mdNo').onclick = () => $('#modal').style.display = 'none';
+  $('#mdYes').onclick = () => { $('#modal').style.display = 'none'; cb(inp.value.trim()); };
+}
+
+/* ---------- save / load ---------- */
+function save() {
+  if (!S) return;
+  try {
+    const res = { ...S.res };
+    for (const c of citizens) if (c.task && c.task.type === 'fetch' && !c.task.done) res[c.task.m] += c.task.n;
+    const data = {
+      ...S, res,
+      tiles: Array.from(tiles).join(''),
+      objs: objs.map((o, i) => o ? [i, o.type, o.amt, o.max, Math.round(o.regrow), +o.seed.toFixed(3)] : null).filter(Boolean),
+      buildings: buildings.map(b => ({ id: b.id, type: b.type, x: b.x, y: b.y, built: b.built, progress: b.progress, delivered: b.delivered })),
+      citizens: citizens.map(c => ({ id: c.id, name: c.name, shape: c.shape, color: c.color, x: +c.x.toFixed(2), y: +c.y.toFixed(2), age: c.age, life: c.life, pref: c.pref, job: c.job, hunger: c.hunger | 0, energy: c.energy | 0, happy: c.happy | 0, home: c.home, partyDay: c.partyDay, partyBuff: c.partyBuff | 0, unhappyT: c.unhappyT | 0 })),
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (e) { console.warn('save failed', e); }
+}
+function load() {
+  const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false;
+  try {
+    const d = JSON.parse(raw);
+    S = { v: 1, name: d.name, seed: d.seed, day: d.day, tod: d.tod, nextId: d.nextId, res: d.res, laws: d.laws || {}, log: d.log || [], hint: d.hint || 0, hintMin: !!d.hintMin, joy: d.joy || 0, born: d.born || 0, peak: d.peak || 0 };
+    genMap(d.seed); // 色や飾りの再現用
+    tiles = Uint8Array.from(d.tiles.split('').map(Number));
+    objs = new Array(N * N).fill(null);
+    for (const [i, type, amt, max, regrow, seed] of d.objs) objs[i] = { type, amt, max, regrow, seed, res: 0, shake: 0 };
+    buildings = d.buildings.map(b => ({ ...b, incoming: { wood: 0, stone: 0 }, delivered: { wood: 0, stone: 0, ...b.delivered } }));
+    citizens = d.citizens.map(c => ({ ...c, task: null, path: null, wait: rr(0, 1), carry: null, bubble: null, inside: false, sleeping: false, face: 1, reasons: [] }));
+    computeReach();
+    return true;
+  } catch (e) { console.warn('load failed', e); return false; }
+}
+function newGame(name) {
+  S = newState(name || 'まるっこ王国');
+  genMap(S.seed); computeReach();
+  citizens = []; buildings = []; particles = [];
+  const c = N / 2;
+  addBuilding('campfire', c, c, true);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; addCitizen(c + .5 + Math.cos(a) * 1.6, c + .5 + Math.sin(a) * 1.6, Math.round(rr(17, 34))); }
+  log(`👑 ${S.name}が生まれた！`);
+  S.peak = citizens.length;
+}
+window.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+window.addEventListener('beforeunload', save);
+
+/* ---------- main loop ---------- */
+let last = performance.now(), uiAcc = 0;
+function frame(now) {
+  const rdt = Math.min(.1, (now - last) / 1000); last = now;
+  realTime += rdt;
+  if (running) {
+    let sdt = rdt * speed;
+    while (sdt > 0) { const st = Math.min(sdt, .05); update(st); sdt -= st; }
+    updateParticles(rdt * (speed ? Math.min(speed, 2) : 0) || 0);
+    if (follow) { const c = cById(follow); if (c) { const p = iso(c.x, c.y); cam.x += (p.x - cam.x) * Math.min(1, rdt * 4); cam.y += (p.y - cam.y) * Math.min(1, rdt * 4); } else follow = null; }
+    render();
+    uiAcc += rdt;
+    if (uiAcc > .25) { uiAcc = 0; updateHUD(); renderInfo(false); updateHint(); if (sheetKind === 'people' || sheetKind === 'log') { /* 開いている間は更新しない（スクロールが飛ぶため） */ } }
+    saveAcc += rdt; if (saveAcc > 20) { saveAcc = 0; save(); }
+  } else drawTitle(rdt);
+  requestAnimationFrame(frame);
+}
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  lc.width = cv.width; lc.height = cv.height;
+  const tc = $('#titleCv'); tc.width = Math.round(W * DPR); tc.height = Math.round(H * DPR);
+}
+window.addEventListener('resize', resize);
+
+/* ---------- title ---------- */
+const titleMobs = [];
+for (let k = 0; k < 9; k++) titleMobs.push({ id: k, shape: SHAPES[k % 5], color: COLORS[k], age: k % 4 === 3 ? 3 : 20, pref: 'auto', job: ['food', 'wood', 'stone', 'build', 'food'][k % 5], face: 2, x: rand(), dir: rand() < .5 ? 1 : -1, sp: rr(.03, .07) });
+function drawTitle(dt) {
+  const tc = $('#titleCv'), g = tc.getContext('2d');
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, W, H);
+  g.fillStyle = '#8fd16a'; g.beginPath(); g.ellipse(W / 2, H + H * .15, W * .9, H * .32, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#7bc35e'; g.beginPath(); g.ellipse(W / 2, H + H * .22, W * .8, H * .3, 0, 0, Math.PI * 2); g.fill();
+  const base = H * .86;
+  for (const m of titleMobs) {
+    m.x += m.dir * m.sp * dt; if (m.x > 1.05) m.dir = -1; if (m.x < -.05) m.dir = 1;
+    const x = m.x * W, y = base + Math.sin(m.id * 2) * 14;
+    drawMarukko(g, x, y, m, realTime, { scale: 2.2, state: 'walk' });
+  }
+}
+
+/* ---------- start ---------- */
+function startGame() {
+  $('#title').style.display = 'none';
+  running = true;
+  const z = clamp(Math.min(W, H) / (9 * TW) * 1.6, .7, 1.8);
+  cam.zoom = z;
+  const fire = buildings.find(b => b.type === 'campfire') || { x: N / 2, y: N / 2 };
+  centerOn(fire.x + .5, fire.y + .5);
+  updateHUD(); updateHint();
+}
+$('#btnNew').onclick = () => {
+  const go = () => { newGame($('#nameIn').value.trim().slice(0, 14) || 'まるっこ王国'); save(); startGame(); toast(`👑 ${S.name}のはじまり！`, true); };
+  if (localStorage.getItem(SAVE_KEY)) confirmBox('前の国のデータは消えてしまうよ。新しい国をはじめる？', go); else go();
+};
+$('#btnCont').onclick = () => { if (load()) { startGame(); toast(`おかえりなさい！ ${S.name}`, true); } else toast('データを読み込めなかったよ'); };
+if (localStorage.getItem(SAVE_KEY)) { $('#btnCont').style.display = 'block'; try { $('#nameIn').value = JSON.parse(localStorage.getItem(SAVE_KEY)).name || 'まるっこ王国'; } catch (e) { } }
+resize();
+requestAnimationFrame(frame);
+
+// テスト・デバッグ用
+window.MK = { get S() { return S; }, get citizens() { return citizens; }, get buildings() { return buildings; }, update, newGame, startGame, addBuilding, setSpeed, toggleLaw, tryPlace: (t, x, y) => { placing = t; tryPlace(x, y); placing = null; } };
+</script>
+</body>
+</html>
