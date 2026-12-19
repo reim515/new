@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>憲法と王冠</title>
+<meta name="claude:search" content="架空の大陸で一つの国を治める、ターン制の政治・経済・歴史シミュレーションゲーム。絶対君主として法律や憲法を定め、三権分立を選ぶと行政・立法・司法のどれかに憑依して国を動かす。外交や戦争、革命やクーデター、時代の進歩もある。六角形の地図と派閥の満足度、年代記で国の歩みを見る、国家運営ストラテジーゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f191c);--pan:light-dark(#f3f1ed,#172428);--ink:light-dark(#1b1f20,#e9eeed);--mute:light-dark(#5a6366,#a1aeb1);--line:light-dark(#dcd8d0,#2b3c41);--sea:#174c5c;--sea2:#2b7a8f;--acc:#d6402b;--acc2:light-dark(#b8321f,#ff7a62);--pos:light-dark(#23794a,#62cf92);--neg:light-dark(#c0392b,#ff8070)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+button{font:inherit;color:inherit;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-align:start}
+button:hover:not(:disabled){border-color:var(--sea2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+input[type=text]{font:inherit;font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+h2{font:800 clamp(22px,3vw,28px)/1.2 "Shippori Mincho B1",serif;margin:0 0 10px}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px}
+.top{background:var(--sea);color:#fff;padding:14px max(16px,4vw) 4px;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;justify-content:space-between}
+.top h1{font:800 clamp(30px,4.6vw,46px)/1.05 "Shippori Mincho B1",serif;margin:0}
+.top .sub{color:#cfe6ec;font-size:15px}
+.top .who{background:var(--acc);color:#fff;border-radius:999px;padding:4px 14px;font-weight:700;font-size:15px;white-space:nowrap}
+.stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);background:var(--sea)}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+.mapwrap{padding:6px max(12px,2vw) 14px}
+#map{width:100%;height:auto;display:block}
+#map .hx{cursor:pointer}
+.side{background:var(--bg);padding:16px max(16px,2vw);display:grid;gap:14px;align-content:start}
+.st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
+.st div{display:grid}
+.st b{font-size:22px;line-height:1.15}
+.st small,.lbl{color:var(--mute);font-size:13px}
+.meter{display:grid;grid-template-columns:6.5em minmax(0,1fr) 2.6em;gap:8px;align-items:center;font-size:14px}
+.meter i{display:block;height:10px;border-radius:5px;background:var(--pan);overflow:hidden}
+.meter i span{display:block;height:100%;border-radius:5px}
+.meter em{font-style:normal;text-align:end;font-weight:700}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:10px max(16px,4vw) 0;border-bottom:1px solid var(--line);background:var(--bg)}
+.tabs button{flex:none;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;font-weight:700;color:var(--mute)}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+#panel{padding:18px max(16px,4vw) 28px;max-width:1240px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--pan);border-radius:12px;padding:14px 16px}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.opts button{font-size:15px;padding:8px 12px}
+.opts button.on{background:var(--sea);border-color:var(--sea);color:#fff}
+.note{color:var(--mute);font-size:14px}
+.warn{color:var(--neg);font-size:13px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{font-size:13px;border-radius:999px;padding:1px 9px;background:var(--pan);border:1px solid var(--line);white-space:nowrap}
+.chip.p{color:var(--pos);border-color:currentColor}.chip.n{color:var(--neg);border-color:currentColor}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seats{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:8px 0}
+.seats span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.log li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.log li b{color:var(--mute);font-weight:500}
+.log li.big span{font-weight:700;color:var(--acc2)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--sea);color:#fff;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:10px max(16px,4vw) max(10px,env(safe-area-inset-bottom,0px));z-index:5}
+.bar .yr{font:800 26px/1 "Shippori Mincho B1",serif}
+.bar .ap{display:flex;gap:5px;align-items:center;font-size:14px}
+.bar .ap i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}
+.bar .ap i.f{background:#fff}
+.bar button{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.bar button.pri{background:var(--acc);border-color:var(--acc)}
+@media(max-width:560px){.bar{flex-wrap:nowrap;gap:8px}.bar .yr{font-size:20px}#pc{display:none}.bar button{padding:8px 10px;font-size:14px}}
+#modal{position:fixed;inset:0;background:rgba(5,15,18,.62);display:grid;place-items:center;padding:16px;z-index:10}
+#modal[hidden]{display:none}
+.box{background:var(--bg);color:var(--ink);border-radius:14px;max-width:580px;width:100%;max-height:88vh;overflow:auto;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#mf{display:grid;gap:8px;margin-top:14px}
+#mf button small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+#mf button.pri small{color:#ffe1da}
+.rel{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--neg),var(--pan) 50%,var(--pos));position:relative;margin:6px 0 2px}
+.rel b{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--ink)}
+.dk{border-inline-start:4px solid var(--acc);padding-inline-start:12px}
+@media(prefers-reduced-motion:no-preference){.box{animation:pop .18s ease-out}@keyframes pop{from{transform:translateY(10px);opacity:0}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1 id="nat">アルデア王国</h1><div class="sub" id="gov">絶対君主制</div></div>
+  <div class="row"><span class="sub" id="era">近世</span><span class="who" id="who">あなたは：国王</span></div>
+</header>
+<section class="stage">
+  <div class="mapwrap"><svg id="map" role="img" aria-label="大陸の地図"></svg></div>
+  <aside class="side" id="side"></aside>
+</section>
+<nav class="tabs" id="tabs"></nav>
+<section id="panel"></section>
+<footer class="bar">
+  <div class="row" style="gap:16px"><span class="yr" id="yr">1600年</span><span class="ap" id="ap"></span><span class="ap" id="pc"></span></div>
+  <div class="row"><button id="reset" type="button">最初から</button><button id="next" class="pri" type="button">次の年へ</button></div>
+</footer>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt"></h2><div id="mb"></div><div id="mf"></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const R=(a,b)=>a+Math.random()*(b-a);
+const cl=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const r0=Math.round;
+const sc=()=>S?Math.max(1,S.econ/120):1;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='kenpo-oukan-v1';
+const G=['ruler','exec'],GL=['ruler','exec','leg'],J=['jud'],L_=['leg'];
+
+const FAC={nob:{n:'貴族',c:'#8e5bb5'},cle:{n:'聖職者',c:'#c29a2e'},mer:{n:'商人',c:'#2a8c9c'},com:{n:'民衆',c:'#d6402b'},arm:{n:'軍',c:'#6f7f4a'}};
+const FK=Object.keys(FAC);
+const PARTY={cons:{n:'保守党',c:'#7d55a8',w:{nob:.5,cle:.4,arm:.1}},lib:{n:'自由党',c:'#2a8c9c',w:{mer:.8,com:.2}},pop:{n:'民衆党',c:'#d6402b',w:{com:1}},mil:{n:'国民軍党',c:'#6f7f4a',w:{arm:.8,nob:.2}}};
+const PREF={nob:{cons:.9,mil:.1},cle:{cons:.9,lib:.1},mer:{lib:.8,cons:.2},com:{pop:.5,cons:.3,lib:.2},arm:{mil:.7,cons:.3}};
+const SUF=[null,{nob:40,cle:35,mer:25},{nob:22,cle:13,mer:45,com:15,arm:5},{nob:3,cle:3,mer:14,com:72,arm:8},{nob:3,cle:3,mer:12,com:76,arm:6}];
+const ERAS=['近世','啓蒙の時代','産業革命','近代'];
+const ERA_T=[0,40,120,230];
+const ERA_D=['','印刷物が広まり、人々は王の権威を疑い始めた。三権分立、議院内閣制、大統領、制限選挙、出版の自由、国民皆兵などが選べるようになった。','蒸気機関が世界を変える。工場と労働者が生まれ、商人と民衆の力が増していく。男子普通選挙、労働法、義務教育、保護関税が選べるようになった。','大衆の時代が来た。完全普通選挙と社会保険が選べるようになった。民意を無視する政府は長く続かない。'];
+const PCG={ruler:1,exec:2,leg:3,jud:1};
+
+const LAWS=[
+{id:'tax',n:'税制',o:[
+ {n:'軽い税',d:'税率10%。民と商人は喜ぶが国庫は細る。',op:{com:1,mer:1},e:{rate:.10,econ:.3}},
+ {n:'標準の税',d:'税率18%。',op:{},e:{rate:.18}},
+ {n:'重い税',d:'税率28%。国庫は潤うが不満が溜まり、経済も鈍る。',op:{com:-2,mer:-2,nob:-1},e:{rate:.28,econ:-.4}}]},
+{id:'priv',n:'貴族の特権',o:[
+ {n:'免税特権を維持',d:'貴族は税を納めず、裁判でも優遇される。',op:{nob:2,com:-1,mer:-1},e:{incm:-.15},bad:'equality'},
+ {n:'特権を縮小',d:'貴族にも一部の税を課す。',op:{nob:-1,mer:1},e:{incm:-.05}},
+ {n:'特権を廃止',d:'身分にかかわらず同じ法と税に従う。',op:{nob:-3,com:2,mer:1},e:{},fr:3,req:1}]},
+{id:'army',n:'兵制',o:[
+ {n:'傭兵',d:'金で兵を雇う。維持費が高く、増強も遅い。',op:{arm:-1},e:{upk:1.4,milg:.5}},
+ {n:'志願兵',d:'職業軍人による常備軍。',op:{arm:1},e:{upk:1,milg:1}},
+ {n:'国民皆兵',d:'全ての男子に兵役を課す。軍は急速に膨らむ。',op:{arm:2,com:-2,mer:-1},e:{upk:.75,milg:2.2},req:1}]},
+{id:'rel',n:'宗教',o:[
+ {n:'国教を強制',d:'国教以外の信仰を禁じる。',op:{cle:2,mer:-1},e:{stab:3,enl:-.4},fr:-6,bad:'religion'},
+ {n:'寛容令',d:'他の宗派も黙認する。',op:{cle:-1,mer:1},e:{},fr:2},
+ {n:'政教分離',d:'国家は宗教から中立となる。',op:{cle:-3,mer:1},e:{enl:.4},fr:6,req:1}]},
+{id:'press',n:'言論・出版',o:[
+ {n:'検閲',d:'政府批判の出版物を差し止める。',op:{cle:1,mer:-1},e:{stab:3,enl:-.7},fr:-10,bad:'speech'},
+ {n:'出版許可制',d:'出版には事前の許可が要る。',op:{},e:{enl:-.15}},
+ {n:'出版の自由',d:'誰でも自由に書き、刷り、論じられる。',op:{mer:1,nob:-1,cle:-1},e:{enl:.7},fr:8,req:1}]},
+{id:'trade',n:'交易',o:[
+ {n:'重商主義',d:'輸出を奨励し、金銀を国内に貯め込む。',op:{mer:1},e:{incm:.05}},
+ {n:'自由貿易',d:'関税を下げ、商品を自由に行き来させる。',op:{mer:2,nob:-1},e:{econ:.7},req:1},
+ {n:'保護関税',d:'国内産業を高い関税で守る。',op:{mer:1,com:-1},e:{econ:.3,incm:.08},req:2}]},
+{id:'land',n:'土地制度',o:[
+ {n:'封建領主制',d:'土地は領主のもの。農民は地代と賦役を負う。',op:{nob:2,com:-2},e:{econ:-.3}},
+ {n:'小作料の制限',d:'地代に上限を設ける。',op:{nob:-1,com:1},e:{}},
+ {n:'土地改革',d:'領主の土地を取り上げ、農民に分け与える。',op:{nob:-4,com:3,mer:-1},e:{econ:.4},bad:'property'}]},
+{id:'edu',n:'教育',o:[
+ {n:'教育なし',d:'読み書きは一部の者だけのもの。',op:{},e:{}},
+ {n:'教会学校',d:'教会が読み書きと教義を教える。',op:{cle:1},e:{tech:.8,cost:3}},
+ {n:'公立学校',d:'国が学校を建てる。',op:{cle:-1,mer:1},e:{tech:1.6,enl:.3,cost:8},req:1},
+ {n:'義務教育',d:'全ての子どもを学校へ通わせる。',op:{cle:-1,com:1},e:{tech:2.6,enl:.6,cost:15},req:2}]},
+{id:'labor',n:'労働',o:[
+ {n:'規制なし',d:'雇い主と労働者の自由な契約に任せる。産業革命後は民衆の不満が大きい。',op:{mer:1},e:{econ:.2},dyn:f=>f==='com'&&S.era>=2?-2:0},
+ {n:'工場法',d:'児童労働と長時間労働を制限する。',op:{com:1,mer:-1},e:{},req:2},
+ {n:'労働組合の合法化',d:'労働者が団結し交渉する権利を認める。',op:{com:2,mer:-2},e:{stab:2},fr:3,req:2}]},
+{id:'police',n:'治安',o:[
+ {n:'秘密警察',d:'反体制派を令状なしで拘束する。',op:{nob:1,com:-1,mer:-1},e:{stab:6,enl:-.4,cost:6},fr:-10,bad:'habeas'},
+ {n:'通常の警察',d:'令状と裁判に基づいて取り締まる。',op:{},e:{cost:3}},
+ {n:'地域の自警団',d:'治安を住民に任せる。安上がりだが荒れやすい。',op:{com:1},e:{stab:-3},fr:2}]},
+{id:'welfare',n:'福祉',o:[
+ {n:'なし',d:'困窮は自己責任と教会の慈善に任せる。',op:{},e:{}},
+ {n:'救貧院',d:'貧しい者に最低限の食と寝床を与える。',op:{com:1,cle:1},e:{cost:5}},
+ {n:'社会保険',d:'病気・老齢・失業に備える保険を国が運営する。',op:{com:2,mer:-1},e:{cost:14,stab:3},req:3}]}];
+
+const CONS=[
+{id:'head',n:'元首',o:[{n:'世襲の国王',op:{nob:2,cle:1}},{n:'選挙で選ぶ大統領',op:{nob:-2,cle:-1,mer:1,com:1},req:1},{n:'終身の独裁官',op:{arm:2,nob:-1,mer:-1,com:-1}}]},
+{id:'power',n:'権力のかたち',o:[{n:'元首に権力を集中',op:{nob:1,arm:1},fr:0},{n:'議院内閣制',op:{mer:1,com:1,nob:-1},fr:20,req:1},{n:'三権分立',op:{mer:2,com:1,nob:-1},fr:25,req:1}]},
+{id:'parl',n:'議会と選挙',o:[{n:'議会なし',op:{nob:1},fr:0},{n:'身分制議会',op:{nob:1,cle:1},fr:5},{n:'制限選挙',op:{mer:2,com:-1},fr:12,req:1},{n:'男子普通選挙',op:{com:2,nob:-2,mer:-1},fr:20,req:2},{n:'完全普通選挙',op:{com:2,nob:-2,mer:-1,cle:-1},fr:25,req:3}]},
+{id:'war',n:'戦争の権限',o:[{n:'元首が決める',op:{arm:1},fr:0},{n:'議会の承認が必要',op:{mer:1,com:1,arm:-1},fr:5}]}];
+const RIGHTS=[{id:'speech',n:'言論・出版の自由',op:{mer:1,cle:-1}},{id:'religion',n:'信教の自由',op:{cle:-2,mer:1}},{id:'habeas',n:'人身の保護',op:{com:1}},{id:'property',n:'財産権の保障',op:{mer:2,nob:1,com:-1}},{id:'equality',n:'法の下の平等',op:{nob:-2,com:2}}];
+const RN=id=>RIGHTS.find(r=>r.id===id).n;
+
+const NAT0=[
+ {id:'G',n:'グラニア帝国',c:'#7b5aa6',mil:110,rel:-15,base:-20,aggr:.8,gov:'絶対君主制'},
+ {id:'N',n:'ノルトハイム王国',c:'#3f6fb0',mil:70,rel:0,base:0,aggr:.5,gov:'絶対君主制'},
+ {id:'V',n:'ヴェルデ共和国',c:'#d9a521',mil:45,rel:20,base:20,aggr:.2,gov:'商人共和国'},
+ {id:'S',n:'サルカ部族連合',c:'#9a7440',mil:35,rel:-5,base:-5,aggr:.6,gov:'部族連合'}];
+const MAP=['~~NNNGGGG~','~NNNGGGGG~','~NAAAGGG~~','~AAAAVG~~~','SSAAAVVV~~','~SSA~VVV~~','~~SS~~V~~~'];
+const CAPS={A:[2,3],G:[6,1],N:[2,0],V:[6,5],S:[1,5]};
+const HEADN=['国王','大統領','独裁官'];
+
+let S=null;
+
+/* ---------- 基本 ---------- */
+const law=id=>LAWS.find(l=>l.id===id);
+const nat=id=>S.nat.find(n=>n.id===id);
+const natN=id=>id==='A'?natName():nat(id).n;
+function natName(){return S.name+['王国','共和国','国'][S.cons.head]}
+function govName(){const c=S.cons;return [['絶対君主制','権威主義の共和制','独裁制'],['立憲君主制（議院内閣制）','議会制の共和国','名ばかりの議会制'],['立憲君主制（三権分立）','大統領制の共和国','名ばかりの三権分立']][c.power][c.head]}
+function roles(){return S.cons.power===0?['ruler']:['exec','leg','jud']}
+function roleName(r=S.role){const c=S.cons;if(r==='ruler')return HEADN[c.head];if(r==='exec')return c.power===1?'首相':HEADN[c.head];if(r==='leg')return '議会の指導者';return '最高裁判所長官'}
+const atWar=()=>S.nat.some(n=>n.war);
+const isGov=()=>G.includes(S.role);
+function log(t,k=''){S.log.push({y:S.year,t,k});if(S.log.length>400)S.log.shift()}
+function opOf(o,f){return (o.op[f]||0)+(o.dyn?o.dyn(f):0)}
+function E(){const e={econ:0,incm:0,enl:0,tech:0,stab:0,cost:0,upk:1,milg:1,rate:.18,fr:0};
+ LAWS.forEach(L=>{const o=L.o[S.laws[L.id]];for(const k in o.e){if(k==='upk'||k==='milg'||k==='rate')e[k]=o.e[k];else e[k]+=o.e[k]}e.fr+=o.fr||0});return e}
+function freedom(){const c=S.cons;return cl(10+CONS[1].o[c.power].fr+CONS[2].o[c.parl].fr+CONS[3].o[c.war].fr+c.rights.length*7+E().fr)}
+function pw(){const e=S.era;return{nob:30-e*6,cle:20-e*4,mer:15+e*6,com:20+e*5,arm:15}}
+function target(f){let t=50;
+ LAWS.forEach(L=>t+=opOf(L.o[S.laws[L.id]],f)*5);
+ CONS.forEach(C=>t+=(C.o[S.cons[C.id]].op[f]||0)*4);
+ S.cons.rights.forEach(id=>t+=(RIGHTS.find(x=>x.id===id).op[f]||0)*3);
+ t+=S.mod[f];
+ const gap=Math.max(0,S.enl-freedom());
+ if(f==='com'||f==='mer')t-=gap*.3;
+ if(f==='com')t-=S.weary*.3;
+ if(f==='arm')t+=atWar()?4:0;
+ if(f==='mer')t+=(S.growth-1)*4;
+ if(S.gold<0)t-=6;
+ return cl(t)}
+function legitBase(){const c=S.cons,e=S.enl,fr=freedom();let b;
+ if(c.head===0)b=78-e*.55+fr*.35;else if(c.head===1)b=35+e*.25+fr*.35;else b=40-e*.3+fr*.1;
+ return cl(b,5,95)}
+function violations(){return LAWS.filter(L=>{const b=L.o[S.laws[L.id]].bad;return b&&S.cons.rights.includes(b)}).map(L=>L.id)}
+function derive(){const w=pw();let s=0,t=0;FK.forEach(f=>{s+=S.sat[f]*w[f];t+=w[f]});
+ const gap=Math.max(0,S.enl-freedom());
+ S.stab=cl(s/t*.6+S.legit*.4-S.weary*.4-gap*.35+E().stab+S.smod-(S.gold<0?10:0))}
+
+/* ---------- 議会 ---------- */
+function partyOp(p,d){let s=0;for(const f in PARTY[p].w)s+=PARTY[p].w[f]*(d[f]||0);return s}
+function delta(c,i){const L=law(c),a=L.o[S.laws[c]],b=L.o[i],d={};FK.forEach(f=>d[f]=opOf(b,f)-opOf(a,f));return d}
+function support(d,bonus=0){if(!S.cons.parl)return 0;let y=0;for(const p in S.seats)y+=S.seats[p]*cl(50+partyOp(p,d)*20,4,96)/100;return r0(cl(y+bonus))}
+function topParty(){return Object.keys(S.seats).sort((a,b)=>S.seats[b]-S.seats[a])[0]||'cons'}
+function elect(){const w=SUF[S.cons.parl];if(!w){S.seats={};return}
+ const v={cons:0,lib:0,pop:0,mil:0};
+ for(const f in w){const pr={...PREF[f]};if(f==='com'&&S.sat.com<45)pr.pop+=(45-S.sat.com)/60;if(f==='arm'&&S.sat.arm<40)pr.mil+=.3;
+  for(const p in pr)v[p]+=w[f]*pr[p]*R(.85,1.15)}
+ const ep=S.execParty;if(S.cons.parl>=2&&v[ep])v[ep]*=1+(S.stab-50)/150;
+ const sum=Object.values(v).reduce((a,b)=>a+b,0);const seats={};let acc=0;
+ Object.keys(v).forEach(p=>{seats[p]=r0(v[p]/sum*100);acc+=seats[p]});
+ seats[Object.keys(v).sort((a,b)=>v[b]-v[a])[0]]+=100-acc;
+ for(const p in seats)if(seats[p]<=0)delete seats[p];
+ S.seats=seats}
+function setExec(){const c=S.cons;if(c.power===1)S.execParty=topParty();else if(c.power===2)S.execParty=c.head===0?'cons':c.head===2?'mil':S.execParty||topParty()}
+
+/* ---------- 地図 ---------- */
+function adj(c,r){const d=r&1?[[0,-1],[1,-1],[-1,0],[1,0],[0,1],[1,1]]:[[-1,-1],[0,-1],[-1,0],[1,0],[-1,1],[0,1]];return d.map(([a,b])=>[c+a,r+b])}
+const hexAt=(c,r)=>S.hex.find(h=>h.c===c&&h.r===r);
+const owned=id=>S.hex.filter(h=>h.o===id);
+function border(id){return owned(id).some(h=>adj(h.c,h.r).some(([c,r])=>hexAt(c,r)?.o==='A'))}
+function annex(from,to){const cand=owned(from).filter(h=>adj(h.c,h.r).some(([c,r])=>hexAt(c,r)?.o===to));
+ let h=cand.find(x=>!x.cap)||(owned(from).length<=1?cand[0]:null);if(!h)return null;
+ const nA=owned('A').length;
+ if(to==='A'){S.econ*=(nA+1)/nA;S.pop*=(nA+1)/nA;const n=nat(from);n.mil*=.85}
+ if(from==='A'){S.econ*=(nA-1)/Math.max(1,nA);S.pop*=(nA-1)/Math.max(1,nA)}
+ h.o=to;h.cap=false;
+ if(from!=='A'&&!owned(from).length){const n=nat(from);n.dead=true;n.war=false;n.ally=false;n.trade=false;log(n.n+'は滅亡し、その地はすべて'+natName()+'のものとなった。','big')}
+ return h}
+
+/* ---------- 効果 ---------- */
+const FXL={gold:'国庫',legit:'正統性',mil:'軍事力',econ:'経済%',pop:'人口%',tech:'技術',enl:'啓蒙',stab:'安定',pc:'政治資本',trust:'司法の信頼'};
+function fx(o,ctx){if(!o)return;
+ if(o.gold)S.gold+=r0(o.gold*sc());if(o.legit)S.legit=cl(S.legit+o.legit);if(o.mil)S.mil=Math.max(5,S.mil+o.mil);
+ if(o.econ)S.econ*=1+o.econ/100;if(o.pop)S.pop*=1+o.pop/100;if(o.tech)S.tech+=o.tech;if(o.enl)S.enl=cl(S.enl+o.enl);
+ if(o.stab)S.smod+=o.stab;if(o.pc)S.pc=cl(S.pc+o.pc,0,10);if(o.trust)S.trust=cl(S.trust+o.trust);
+ if(o.f)for(let f in o.f){const v=o.f[f];if(f==='@')f=ctx;S.sat[f]=cl(S.sat[f]+v);S.mod[f]+=v*.8}
+ if(o.rel&&ctx&&nat(ctx))nat(ctx).rel=cl(nat(ctx).rel+o.rel,-100,100);
+ derive()}
+function fxText(o,ctx){if(!o)return '';const out=[];
+ for(const k in FXL)if(o[k])out.push([FXL[k],k==='gold'?r0(o[k]*sc()):o[k]]);
+ if(o.f)for(const f in o.f)out.push([FAC[f==='@'?ctx:f]?.n||'',o.f[f]]);
+ if(o.rel&&ctx&&nat(ctx))out.push([nat(ctx).n+'との関係',o.rel]);
+ return out.map(([n,v])=>`<span class="chip ${v>0?'p':'n'}">${esc(n)} ${v>0?'+':''}${v}</span>`).join('')}
+function reactHTML(d,mult=1){const c=FK.filter(f=>d[f]).map(f=>`<span class="chip ${d[f]>0?'p':'n'}">${FAC[f].n} ${d[f]>0?'喜ぶ':'怒る'}${Math.abs(d[f])*mult>=3?'（強く）':''}</span>`).join('');
+ return `<p class="lbl" style="margin:10px 0 2px">派閥の反応</p><div class="chips">${c||'<span class="note">目立った反応はない</span>'}</div>`}
+function effHTML(o){const e=o.e||{},x=[];
+ if(e.rate)x.push('税率 '+r0(e.rate*100)+'%');if(e.econ)x.push('経済成長 '+(e.econ>0?'+':'')+e.econ);if(e.incm)x.push('税収 '+(e.incm>0?'+':'')+r0(e.incm*100)+'%');
+ if(e.tech)x.push('技術 +'+e.tech+'/年');if(e.enl)x.push('啓蒙 '+(e.enl>0?'+':'')+e.enl+'/年');if(e.stab)x.push('安定 '+(e.stab>0?'+':'')+e.stab);
+ if(e.cost)x.push('費用 '+e.cost+'/年');if(e.milg)x.push('軍の伸び ×'+e.milg);if(e.upk)x.push('維持費 ×'+e.upk);if(o.fr)x.push('自由度 '+(o.fr>0?'+':'')+o.fr);
+ return x.length?`<div class="chips">${x.map(t=>`<span class="chip">${t}</span>`).join('')}</div>`:''}
+
+/* ---------- 法律の施行 ---------- */
+function enact(c,i,how){const L=law(c),prev=S.laws[c],d=delta(c,i);S.laws[c]=i;
+ FK.forEach(f=>S.sat[f]=cl(S.sat[f]+d[f]*3));
+ log(`【${how}】${L.n}を「${L.o[i].n}」に改めた。`);
+ const b=L.o[i].bad;
+ if(b&&S.cons.rights.includes(b)){
+  if(S.cons.power===0){S.legit=cl(S.legit-4);log('この法律は憲法の「'+RN(b)+'」に反している。正統性が揺らぐ。')}
+  if(S.role==='jud'&&!S.docket.some(x=>x.c===c))S.docket.push({c,i,prev,real:true,claim:b,src:'新しい法律への違憲訴訟'})}
+ derive()}
+function safeOpt(c){const L=law(c),cur=S.laws[c];const ok=L.o.map((o,i)=>i).filter(i=>!(L.o[i].bad&&S.cons.rights.includes(L.o[i].bad))&&(L.o[i].req||0)<=S.era);
+ return ok.sort((a,b)=>Math.abs(a-cur)-Math.abs(b-cur))[0]??1}
+function strike(c,who,to){const L=law(c),i=to??safeOpt(c),d=delta(c,i);S.laws[c]=i;FK.forEach(f=>S.sat[f]=cl(S.sat[f]+d[f]*2));
+ log(`【違憲判決】${who}は「${L.n}」の規定を無効とし、「${L.o[i].n}」に戻した。`)}
+function aiBill(p){const cands=[];
+ LAWS.forEach(L=>L.o.forEach((o,i)=>{if(i===S.laws[L.id]||(o.req||0)>S.era)return;const s=partyOp(p,delta(L.id,i));if(s>=1.2)cands.push({c:L.id,i,s:s+R(0,1)})}));
+ if(S.gold<-30&&S.laws.tax<2)return{c:'tax',i:S.laws.tax+1};
+ cands.sort((a,b)=>b.s-a.s);return cands[0]||null}
+
+/* ---------- 憲法 ---------- */
+function consErr(c){if(c.power>0&&c.parl===0)return '議院内閣制や三権分立には議会が必要です。';if(c.war===1&&c.parl===0)return '議会がないので「議会の承認が必要」は選べません。';
+ for(const C of CONS)if((C.o[c[C.id]].req||0)>S.era)return `「${C.o[c[C.id]].n}」はまだこの時代にはありません。`;return ''}
+function consDelta(nc){const o=S.cons,d={};FK.forEach(f=>{let v=0;CONS.forEach(C=>v+=(C.o[nc[C.id]].op[f]||0)-(C.o[o[C.id]].op[f]||0));RIGHTS.forEach(r=>v+=((nc.rights.includes(r.id)?1:0)-(o.rights.includes(r.id)?1:0))*(r.op[f]||0));d[f]=v});return d}
+function applyCons(nc,how){const old=S.cons,d=consDelta(nc),fo=freedom();
+ FK.forEach(f=>S.sat[f]=cl(S.sat[f]+d[f]*3));
+ S.cons={...nc,rights:[...nc.rights]};
+ S.legit=cl(S.legit+(freedom()-fo)*S.enl/100*.5-4);
+ if(old.parl!==nc.parl){elect();S.nextElec=S.year+4}
+ setExec();
+ log(`【憲法改正】${how}。新しい政体は「${govName()}」。`,'big');
+ if(nc.power===0){if(S.role!=='ruler'){S.role='ruler';S.queue.push({k:'info',t:'権力は一人の手に',b:`権力は${HEADN[nc.head]}に集中した。あなたの魂は${HEADN[nc.head]}に宿る。`})}}
+ else if(old.power===0||!roles().includes(S.role))S.queue.push({k:'role',why:'cons'});
+ derive()}
+
+/* ---------- 戦争 ---------- */
+function declare(n,by){n.war=true;n.score=0;n.rel=-80;n.ally=false;n.trade=false;
+ if(by==='them'){log(`${n.n}が${natName()}に宣戦布告した！`,'big');S.queue.push({k:'info',t:'宣戦布告を受けた',b:`${n.n}の軍勢が国境を越えた。敵の軍事力はおよそ${r0(n.mil)}、我が軍は${r0(S.mil)}。`})}
+ else{log(`${natName()}は${n.n}に宣戦布告した。`,'big');if(!n.cb&&by==='us'){S.legit=cl(S.legit-8);log('大義なき開戦に、国内外から非難の声が上がった。')}}
+ n.cb=false}
+function myPower(n){const allies=S.nat.filter(a=>a.ally&&!a.dead&&a.id!==n.id).reduce((s,a)=>s+a.mil*.3,0);return (S.mil*(.6+S.stab/250)*(1+S.era*.12)+allies)}
+function battle(n){const me=myPower(n)*R(.75,1.25),th=n.mil*R(.75,1.25)*(1+S.era*.08),d=(me-th)/(me+th);
+ n.score=cl(n.score+d*45,-100,100);
+ S.mil=Math.max(5,S.mil*(1-R(.03,.09)*(th/(me+th))*2));n.mil=Math.max(5,n.mil*(1-R(.03,.09)*(me/(me+th))*2));
+ log(`対${n.n}戦：${d>0?'勝利':'敗北'}（戦況 ${n.score>0?'+':''}${r0(n.score)}）`)}
+function makePeace(n,kind){n.war=false;n.rel=-40;const sc=n.score;n.score=0;
+ if(kind==='annex'){const h=annex(n.id,'A');S.gold+=20;log(`${n.n}と講和。${h?'領土を一つ割譲させた。':'賠償金を得た。'}`,'big');if(!h)S.gold+=40;S.legit=cl(S.legit+5)}
+ else if(kind==='rep'){const g=r0(30+n.mil*.3);S.gold+=g;log(`${n.n}と講和。賠償金${g}を得た。`,'big');S.legit=cl(S.legit+2)}
+ else if(kind==='white'){log(`${n.n}と白紙講和を結んだ。`,'big')}
+ else{const h=annex('A',n.id);S.gold-=30;S.legit=cl(S.legit-8);log(`${n.n}に屈した。${h?'領土を一つ失った。':'賠償金を支払った。'}`,'big')}
+ return sc}
+function peaceOpts(n){const s=n.score,o=[];
+ if(s>=40)o.push({k:'annex',t:'領土の割譲を要求する',p:s>=60?1:.6});
+ if(s>=15)o.push({k:'rep',t:'賠償金を要求する',p:s>=30?1:.7});
+ if(s>-35)o.push({k:'white',t:'白紙講和を提案する',p:s>=-5?1:.5});
+ o.push({k:'lose',t:'降伏する（領土を差し出す）',p:1});return o}
+
+/* ---------- イベント ---------- */
+function rightRule(id,protect,extra){const has=S.cons.rights.includes(id);
+ if(protect){fx(has?{trust:6,legit:2}:{trust:-3,enl:3});log(has?'判決は憲法に忠実だと評価された。':'憲法に明文のない権利を認めた判決は「司法の暴走」とも批判された。')}
+ else{fx(has?{trust:-8,legit:-3}:{trust:2});log(has?'憲法に書かれた権利を無視した判決に、批判が殺到した。':'判決は憲法の条文どおりだと受け止められた。')}
+ fx(extra)}
+const aliveNat=()=>S.nat.filter(n=>!n.dead&&!n.war);
+const EV=[
+{id:'famine',r:G,t:'凶作',d:'長雨で麦が実らなかった。各地で食料の値が跳ね上がっている。',c:[
+ {t:'王室の穀物庫を開く',e:{gold:-30,f:{com:8}}},{t:'貴族に穀物を供出させる',e:{f:{nob:-10,com:10}}},{t:'市場に任せる',e:{pop:-2,stab:-5,f:{com:-12,mer:3}}}]},
+{id:'thinker',r:G,w:()=>S.enl>12,t:'啓蒙思想家の新著',d:'「権力は分けられねばならない。さもなくば自由は失われる」と説く本が都で評判になっている。',c:[
+ {t:'発禁にする',e:{enl:-5,f:{cle:5,mer:-5}}},{t:'黙認する',e:{enl:5}},{t:'著者を顧問に招く',e:{enl:8,legit:3,f:{nob:-5,mer:3}}}]},
+{id:'plague',r:GL,t:'疫病の流行',d:'港町から熱病が広がっている。',c:[
+ {t:'港を封鎖して隔離する',e:{econ:-3,pop:-1,f:{mer:-6}}},{t:'祈りの日を定める',e:{pop:-3,f:{cle:8}}},{t:'医師団を組織する',e:{gold:-25,pop:-.5,tech:3}}]},
+{id:'guild',r:G,t:'商人ギルドの請願',d:'毛織物ギルドが、独占権と引き換えに多額の献金を申し出てきた。',c:[
+ {t:'独占権を与える',e:{gold:40,econ:-2,f:{mer:6,com:-5}}},{t:'断る',e:{f:{mer:-6}}},{t:'自由競争を宣言する',e:{econ:2,f:{mer:3,nob:-3}}}]},
+{id:'revolt',r:G,w:()=>S.sat.com<40,t:'農民一揆',d:'重い地代に耐えかねた農民たちが、領主の館に火を放った。',c:[
+ {t:'武力で鎮圧する',e:{mil:-6,legit:-3,f:{com:-10,arm:4,nob:4}}},{t:'要求を聞き入れる',e:{gold:-15,f:{com:12,nob:-8}}},{t:'首謀者だけを罰する',e:{stab:3,f:{com:-4}}}]},
+{id:'gold',r:GL,t:'金鉱の発見',d:'山岳地帯で金の鉱脈が見つかった。',c:[
+ {t:'国庫に納める',e:{gold:60}},{t:'民に還元する',e:{gold:20,f:{com:8}}},{t:'商人に採掘権を売る',e:{gold:35,f:{mer:6}}}]},
+{id:'succ',r:G,ctx:()=>pick(aliveNat())?.id,t:'隣国の王位継承争い',d:x=>`${nat(x).n}で後継ぎをめぐる内紛が起きている。どちらの派閥も我が国の支援を求めている。`,c:[
+ {t:'介入して親しい候補を擁立する',h:'成功すれば見返り、失敗すれば関係悪化',run:x=>{if(Math.random()<.5){fx({gold:50,rel:25},x);log('介入は成功した。')}else{fx({mil:-8,legit:-3,rel:-25},x);log('介入は失敗に終わった。')}}},
+ {t:'中立を保つ',e:{}},{t:'正統な継承者を支持する',e:{rel:15}}]},
+{id:'company',r:G,w:()=>S.era>=1,t:'東方交易会社の設立',d:'遠い東の国々との交易を独占する会社を作ろうという計画が持ち込まれた。',c:[
+ {t:'国が出資する',e:{gold:-40,econ:4}},{t:'民間に任せる',e:{econ:2,f:{mer:6}}},{t:'見送る',e:{}}]},
+{id:'steam',r:GL,once:1,w:()=>S.era>=1&&S.tech>=60,t:'蒸気機関の発明',d:'ある技師が、石炭の力で動く機械を完成させた。',c:[
+ {t:'国が研究を支援する',e:{gold:-30,tech:12}},{t:'特許で保護する',e:{tech:6,f:{mer:6}}},{t:'職人ギルドの反対に配慮する',e:{f:{com:4}}}]},
+{id:'paper',r:G,once:1,w:()=>S.era>=1,t:'新聞の誕生',d:'都で毎日刷られる「新聞」が生まれ、政治を論じ始めた。',c:[
+ {t:'補助金で味方につける',e:{gold:-15,legit:4,enl:-2}},{t:'自由に任せる',e:{enl:6,f:{mer:3}}},{t:'印紙税で締めつける',e:{gold:10,enl:-3,f:{mer:-4}}}]},
+{id:'strike',r:G,w:()=>S.era>=2,t:'大規模ストライキ',d:'工場労働者が賃上げと労働時間の短縮を求めて一斉に仕事を止めた。',c:[
+ {t:'軍を出して解散させる',e:{f:{com:-12,arm:3,mer:5}}},{t:'賃上げを仲介する',e:{f:{com:8,mer:-6}}},{t:'労働法の制定を約束する',e:{legit:2,f:{com:5,mer:-3}}}]},
+{id:'general',r:G,w:()=>S.mil>90||S.sat.arm>65,t:'野心的な将軍',d:'戦功を重ねた将軍が、兵士たちの絶大な人気を集めている。',c:[
+ {t:'元帥に昇進させる',e:{legit:-2,f:{arm:8}}},{t:'引退させる',e:{stab:2,f:{arm:-10}}},{t:'辺境の守りを任せる',e:{mil:6,f:{arm:4}}}]},
+{id:'scandal',r:G,t:'大臣の汚職',d:'財務大臣が国庫の金を着服していたことが発覚した。',c:[
+ {t:'罷免して裁判にかける',e:{legit:3,f:{nob:-4}}},{t:'もみ消す',e:{legit:-6,gold:10}}]},
+{id:'refugee',r:G,ctx:()=>pick(aliveNat())?.id,t:'亡命者の一団',d:x=>`${nat(x).n}で迫害された学者や職人たちが、亡命を求めてやってきた。`,c:[
+ {t:'受け入れる',e:{pop:2,tech:3,f:{cle:-3},rel:-10}},{t:'送り返す',e:{rel:5,legit:-1}}]},
+{id:'suff',r:GL,w:()=>S.era>=2&&S.cons.parl<4,t:'普通選挙を求める大集会',d:'「すべての者に一票を！」都の広場が数万の群衆で埋まった。',c:[
+ {t:'集会を解散させる',e:{legit:-4,f:{com:-8,nob:2}}},{t:'検討を約束する',e:{f:{com:5,nob:-2}}}]},
+{id:'skirm',r:G,ctx:()=>pick(aliveNat().filter(n=>border(n.id)))?.id,t:'国境の小競り合い',d:x=>`${nat(x).n}との国境で兵士同士が衝突し、死者が出た。`,c:[
+ {t:'厳重に抗議する',e:{rel:-10}},{t:'謝罪して収める',e:{legit:-2,rel:10}},{t:'報復する（開戦の大義を得る）',e:{rel:-25,f:{arm:5}},run:x=>{nat(x).cb=true}}]},
+{id:'harvest',r:GL,t:'豊作',d:'天候に恵まれ、麦が例年にない実りを見せた。',c:[
+ {t:'収穫祭を盛大に祝う',e:{gold:-10,f:{com:6}}},{t:'備蓄に回す',e:{gold:20}}]},
+{id:'cathedral',r:G,w:()=>S.era<=1,t:'大聖堂建設の要望',d:'大司教が、都に壮麗な大聖堂を建てたいと願い出た。',c:[
+ {t:'建設を命じる',e:{gold:-40,legit:3,f:{cle:12}}},{t:'断る',e:{f:{cle:-8}}}]},
+{id:'rail',r:G,w:()=>S.era>=2,t:'鉄道建設計画',d:'都と港を鉄の道で結ぶ計画が持ち上がった。',c:[
+ {t:'国営で建設する',e:{gold:-60,econ:6}},{t:'民間に任せる',e:{econ:3,f:{mer:8}}}]},
+{id:'tele',r:GL,once:1,w:()=>S.era>=2,t:'電信の発明',d:'電気で一瞬にして文字を送る機械が発明された。',c:[
+ {t:'全国に電信網を引く',e:{gold:-40,tech:10,econ:2}},{t:'見送る',e:{}}]},
+{id:'debt',r:G,w:()=>S.gold<0,t:'国庫が空になった',d:'役人への給金すら支払いが滞り始めている。',c:[
+ {t:'外国の銀行から借りる',e:{gold:80,legit:-3,econ:-1}},{t:'国有地を売り払う',e:{gold:50,f:{nob:3,com:-2}}},{t:'軍を減らす',e:{gold:30,mil:-15,f:{arm:-8}}}]},
+{id:'envoy',r:G,ctx:()=>pick(aliveNat())?.id,t:'外国使節の来訪',d:x=>`${nat(x).n}から使節団が到着した。`,c:[
+ {t:'盛大に歓待する',e:{gold:-15,rel:15}},{t:'冷たくあしらう',e:{rel:-10,f:{nob:2}}}]},
+{id:'lobby',r:L_,ctx:()=>pick(['nob','cle','mer','com']),t:'陳情',d:x=>`${FAC[x].n}の代表団が、自分たちに有利な法案への協力を求めて議長室を訪れた。`,c:[
+ {t:'協力を約束する',e:{pc:2,legit:-2,f:{'@':6}}},{t:'丁重に断る',e:{legit:2,f:{'@':-3}}}]},
+{id:'filib',r:L_,t:'野党の議事妨害',d:'野党が長時間演説で審議を止めている。',c:[
+ {t:'妥協案で交渉する',e:{pc:-1,stab:2}},{t:'強行採決に踏み切る',e:{pc:2,legit:-3}}]},
+{id:'lscan',r:L_,t:'与党幹部の収賄疑惑',d:'有力議員が鉄道会社から賄賂を受け取っていたと新聞が報じた。',c:[
+ {t:'調査委員会を設ける',e:{legit:4,pc:1}},{t:'裏で手打ちにする',e:{pc:2,legit:-4}}]},
+{id:'cpress',r:J,t:'上告：風刺記者の事件',d:'政府を風刺する漫画を描いた記者が「秩序を乱した罪」で有罪とされ、最高裁に上告してきた。',c:[
+ {t:'言論の自由を認め、無罪とする',h:'憲法に「言論・出版の自由」があるかで評価が変わる',run:()=>rightRule('speech',true,{enl:2})},{t:'有罪を支持する',run:()=>rightRule('speech',false)}]},
+{id:'crel',r:J,t:'上告：少数派教会の礼拝禁止',d:'国教とは異なる宗派の教会が、礼拝を禁じた命令は不当だと訴えている。',c:[
+ {t:'礼拝の禁止を無効とする',h:'憲法に「信教の自由」があるかで評価が変わる',run:()=>rightRule('religion',true,{f:{cle:-5}})},{t:'命令を支持する',run:()=>rightRule('religion',false,{f:{cle:3}})}]},
+{id:'cprop',r:J,t:'上告：土地の収用',d:'政府に土地を取り上げられた元領主が、補償を求めて訴えている。',c:[
+ {t:'補償を命じる',h:'憲法に「財産権の保障」があるかで評価が変わる',run:()=>rightRule('property',true,{gold:-20,f:{nob:4,com:-3}})},{t:'訴えを退ける',run:()=>rightRule('property',false,{f:{com:2}})}]},
+{id:'chab',r:J,t:'人身保護請求',d:'令状なしに捕らえられた活動家の家族が、釈放を求めて訴えている。',c:[
+ {t:'釈放を命じる',h:'憲法に「人身の保護」があるかで評価が変わる',run:()=>rightRule('habeas',true,{f:{com:3}})},{t:'拘束を認める',run:()=>rightRule('habeas',false)}]},
+{id:'ceq',r:J,t:'上告：身分による差別',d:'平民の出身だという理由で官職から外された男が訴えている。',c:[
+ {t:'差別を違憲とする',h:'憲法に「法の下の平等」があるかで評価が変わる',run:()=>rightRule('equality',true,{f:{nob:-4,com:4}})},{t:'慣習を尊重する',run:()=>rightRule('equality',false,{f:{nob:2}})}]},
+{id:'celect',r:J,w:()=>S.cons.parl>=2,t:'選挙無効訴訟',d:'前回の選挙で大規模な票の買収があったとして、選挙のやり直しを求める訴えが起こされた。',c:[
+ {t:'選挙のやり直しを命じる',e:{trust:4,legit:2,stab:-3},run:()=>{elect();setExec();log('やり直し選挙が行われた。')}},{t:'訴えを退ける',e:{trust:-3}}]},
+{id:'cwar',r:J,w:()=>atWar(),t:'戦争権限をめぐる訴訟',d:'「この戦争は憲法の手続きを踏んでいない」として、開戦の無効を求める訴えが起こされた。',c:[
+ {t:'政府の判断を尊重する',run:()=>fx(S.cons.war===1?{trust:-4}:{trust:2})},
+ {t:'手続き違反として停戦を勧告する',h:'憲法が戦争に議会の承認を求めているかで評価が変わる',run:()=>{if(S.cons.war===1){fx({trust:6,legit:2});S.nat.filter(n=>n.war).forEach(n=>makePeace(n,n.score>-35?'white':'lose'))}else fx({trust:-6})}}]},
+{id:'cscan',r:J,t:'大臣の汚職捜査',d:'検察が大臣の汚職を追っているが、政府は捜査の打ち切りを強く求めている。',c:[
+ {t:'捜査の続行を認める',e:{trust:5,legit:3,f:{nob:-4}}},{t:'政府の圧力に従う',e:{trust:-6}}]},
+{id:'cpack',r:J,w:()=>S.trust<45||S.execParty==='mil',t:'裁判所への圧力',d:'政府が判事を増員し、自分たちに近い人物で最高裁を固めようとしている。',c:[
+ {t:'公然と抗議する',e:{trust:5,stab:-3}},{t:'受け入れる',e:{trust:-10}}]}];
+
+/* ---------- 年の進行 ---------- */
+function endTurn(){if(S.over||S.queue.length)return;
+ const e=E(),war=atWar();
+ const inc=S.econ*e.rate*(1+e.incm),exp=S.mil*.12*e.upk+e.cost+(war?S.mil*.06:0)+(S.gold<0?-S.gold*.05:0);
+ S.inc=inc;S.exp=exp;S.gold+=inc-exp;
+ const g=.8+e.econ+S.era*.3+(S.stab-50)/60-(war?1.2:0)+S.nat.filter(n=>n.trade).length*.4;
+ S.growth=g;S.econ*=1+g/100;
+ S.pop*=1+(.4+S.era*.15+(S.stab-50)/200)/100;
+ S.mil+=e.milg*(S.econ/100)*.9;
+ S.tech+=1+e.tech+S.econ/250;
+ S.enl=cl(S.enl+.25+e.enl+S.era*.15);
+ S.weary=war?S.weary+4:Math.max(0,S.weary-5);
+ S.smod*=.7;FK.forEach(f=>S.mod[f]*=.85);
+ FK.forEach(f=>S.sat[f]=cl(S.sat[f]+(target(f)-S.sat[f])*.35));
+ const v=violations().length;
+ S.legit=cl(S.legit+(legitBase()-S.legit)*.12-(S.cons.power===0?v*1.5:0));
+ const ne=ERA_T.filter(t=>S.tech>=t).length-1;
+ if(ne>S.era){S.era=ne;log(`時代は「${ERAS[ne]}」へ。`,'big');S.queue.push({k:'info',t:ERAS[ne]+'の到来',b:ERA_D[ne]})}
+ neighbors();wars();ai();elections();derive();crises();events();
+ S.year++;S.turn++;S.ap=3;S.pc=cl(S.pc+PCG[S.role],0,10);
+ if(!owned('A').length&&!S.over){S.over=true;S.queue=[{k:'over'}]}
+ derive();save();render();next()}
+function neighbors(){S.nat.forEach(n=>{if(n.dead)return;n.mil*=1+R(.008,.022);if(n.war)return;
+ n.rel+=(n.base-n.rel)*.04;
+ if(n.rel<-30&&n.mil>S.mil*1.15&&border(n.id)&&Math.random()<n.aggr*.12)declare(n,'them')})}
+function wars(){S.nat.filter(n=>n.war).forEach(n=>{battle(n);
+ if(n.score>=85){makePeace(n,'annex');S.queue.push({k:'info',t:n.n+'が降伏した',b:'敵は戦い続ける力を失い、我が国の条件をのんだ。'})}
+ else if(n.score<=-70){makePeace(n,'lose');S.queue.push({k:'info',t:'敗戦',b:n.n+'の軍に押し切られ、講和を強いられた。'})}
+ else if(!isGov()&&(S.weary>28||Math.abs(n.score)>45)){const k=n.score>=40?'annex':n.score>=10?'rep':n.score>-35?'white':'lose';makePeace(n,k);log('政府が独自に講和をまとめた。')}})}
+function ai(){if(S.role==='ruler')return;const p=S.cons.power;
+ if(S.role!=='exec'&&Math.random()<.55){const b=aiBill(S.execParty);if(b){
+  if(S.role==='leg')S.queue.push({k:'bill',c:b.c,i:b.i});
+  else{const sup=support(delta(b.c,b.i),p===1?15:0)+R(-5,5);if(sup>=50)enact(b.c,b.i,'内閣提出法案が可決');else log(`内閣の法案「${law(b.c).n}：${law(b.c).o[b.i].n}」は議会で否決された。`)}}}
+ if(S.role==='exec'&&p===2&&Math.random()<.35){const b=aiBill(topParty());if(b&&support(delta(b.c,b.i))>=50)S.queue.push({k:'pbill',c:b.c,i:b.i})}
+ if(S.role!=='jud')violations().forEach(c=>{if(Math.random()<.4)strike(c,'最高裁判所')});
+ if(S.role==='jud'){
+  violations().forEach(c=>{if(!S.docket.some(x=>x.c===c)&&Math.random()<.5)S.docket.push({c,i:S.laws[c],real:true,claim:law(c).o[S.laws[c]].bad,src:'市民団体の訴え'})});
+  if(Math.random()<.3){const L=pick(LAWS.filter(L=>!violations().includes(L.id)&&!S.docket.some(x=>x.c===L.id)));if(L)S.docket.push({c:L.id,i:S.laws[L.id],real:false,claim:pick(RIGHTS).id,src:'利益団体の訴え'})}
+  while(S.docket.length>5)S.docket.shift()}
+ if(S.role!=='exec'){
+  if(S.gold>130*sc()&&Math.random()<.5){if(Math.random()<.5){S.gold-=r0(50*sc());S.econ*=1.03;log('内閣が街道と港の整備を進めた。')}else{S.gold-=r0(45*sc());S.mil+=10+S.econ*.05;log('内閣が軍備を増強した。')}}
+  if(S.execParty==='mil'&&!atWar()){const t=S.nat.find(n=>!n.dead&&n.rel<-20&&S.mil>n.mil*1.2&&border(n.id));
+   if(t&&Math.random()<.2){if(S.cons.war===1&&S.role==='leg')S.queue.push({k:'warvote',id:t.id});else declare(t,'ai')}}}}
+function elections(){if(S.cons.parl<1||S.year<S.nextElec)return;S.nextElec=S.year+4;elect();
+ if(S.cons.parl>=2)log('総選挙：'+Object.keys(S.seats).map(p=>PARTY[p].n+' '+S.seats[p]+'%').join('、'));
+ const c=S.cons,elected=c.power===1||(c.power===2&&c.head===1);if(!elected)return;
+ if(S.role==='exec'){const sc=S.stab*.6+S.legit*.4+R(-15,15);
+  if(sc<45){S.pc=0;S.execParty=topParty();log(`${roleName()}（あなた）は選挙に敗れた。`,'big');S.queue.push({k:'role',why:'lost'})}else log(`${roleName()}（あなた）は再選された。`)}
+ else{S.execParty=c.power===2&&Math.random()<.3?Object.keys(S.seats).sort((a,b)=>S.seats[b]-S.seats[a])[1]||topParty():topParty();log(`新しい${c.power===1?'首相':'大統領'}は${PARTY[S.execParty].n}から選ばれた。`)}}
+function crises(){const s=S.sat;
+ if(S.stab<18&&s.com<25&&S.enl>=25&&!(S.cons.head===1&&S.cons.parl>=3)&&Math.random()<.4)return revolution();
+ if(s.arm<18&&S.stab<40&&S.cons.head!==2&&S.mil>30&&Math.random()<.3)return coup();
+ if(S.stab<15&&s.com<22&&Math.random()<.3){S.mil*=.85;S.econ*=.95;log('各地で反乱が起き、鎮圧に多くの血が流れた。','big');S.queue.push({k:'info',t:'反乱',b:'追いつめられた民衆が武器を取った。軍は損害を出しながら鎮圧した。'})}}
+function revolution(){const was=roleName();
+ const nc={head:1,power:2,parl:Math.max(S.era>=2?3:2,S.cons.parl),war:1,rights:['speech','habeas','equality']};
+ S.cons=nc;S.laws.priv=2;S.laws.press=2;if(S.laws.police===0)S.laws.police=1;
+ S.sat.nob=cl(S.sat.nob-30);S.sat.com=cl(S.sat.com+30);S.mod.com+=15;S.legit=55;S.mil*=.8;S.smod=10;
+ elect();S.execParty=topParty();S.nextElec=S.year+4;
+ log('【革命】民衆が蜂起し、旧体制は倒れた。大統領制の共和国が宣言された。','big');
+ S.queue.push({k:'role',why:'rev',was})}
+function coup(){S.cons={head:2,power:0,parl:Math.min(S.cons.parl,1),war:0,rights:[]};S.laws.police=0;S.laws.press=0;
+ S.sat.arm=cl(S.sat.arm+35);S.legit=35;S.role='ruler';elect();
+ log('【クーデター】軍が政府を倒し、独裁官が全権を握った。','big');
+ S.queue.push({k:'info',t:'クーデター',b:'夜明け前、軍が議事堂と宮殿を包囲した。旧政府は倒れ、独裁官が全権を握った。<br>あなたの魂は、その独裁官に宿った。'})}
+function events(){if(Math.random()>.62)return;
+ const c=EV.filter(e=>e.r.includes(S.role)&&(!e.w||e.w())&&!(e.once&&S.used['ev_'+e.id])&&!S.recent.includes(e.id));
+ const e=pick(c);if(!e)return;const ctx=e.ctx?e.ctx():null;if(e.ctx&&!ctx)return;
+ S.recent.push(e.id);if(S.recent.length>6)S.recent.shift();if(e.once)S.used['ev_'+e.id]=1;
+ S.queue.push({k:'ev',id:e.id,ctx})}
+
+/* ---------- 国家事業 ---------- */
+const PROJ=[
+ {id:'army',r:G,n:'軍備増強',d:'兵を集め、武器を整える。',cost:()=>r0(35*sc()+S.mil*.15),run(){S.mil+=10+S.econ*.06;fx({f:{com:-2,arm:3}})}},
+ {id:'infra',r:G,n:'街道と港の整備',d:'経済 +3%。',cost:()=>r0(50*sc()),run(){fx({econ:3,f:{mer:3}})}},
+ {id:'acad',r:G,n:'学術院を支援',d:'技術 +8、啓蒙 +2。',cost:()=>r0(40*sc()),run(){fx({tech:8,enl:2})}},
+ {id:'fest',r:G,n:'祝祭と恩赦',d:'民衆の機嫌をとる。',cost:()=>r0(25*sc()),run(){fx({stab:3,f:{com:6}})}},
+ {id:'cut',r:L_,n:'軍事予算を削る',d:'国庫が増え、軍事力 -10%。',cost:()=>0,run(){S.gold+=r0(30*sc());S.mil*=.9;fx({f:{arm:-6,mer:2}})}},
+ {id:'relief',r:L_,n:'救済予算を組む',d:'民衆が喜ぶ。',cost:()=>r0(30*sc()),run(){fx({f:{com:7}})}},
+ {id:'impeach',r:L_,n:'弾劾・不信任決議',d:'内閣を倒し、別の党に政権を渡す。',cost:()=>0,special:1},
+ {id:'anti',r:J,n:'汚職を摘発する',d:'司法の信頼 +3、正統性 +3。',cost:()=>0,run(){fx({trust:3,legit:3,f:{nob:-4}})}},
+ {id:'activ',r:J,n:'判例で人権を広げる',d:'啓蒙 +4。ただし「司法の暴走」とも言われる。',cost:()=>0,run(){fx({enl:4,trust:-2,f:{com:3,nob:-3}})}}];
+function doProj(p){if(S.ap<1||S.used[p.id]===S.turn)return;const c=p.cost();if(c>S.gold&&c>0)return;
+ if(p.special)return impeach();S.ap--;S.gold-=c;S.used[p.id]=S.turn;p.run();log(`${roleName()}として「${p.n}」を行った。`);after()}
+function impeach(){const ep=S.execParty,need=S.cons.power===2?67:50,sup=r0(cl(100-(S.seats[ep]||0)+(50-S.stab)*.3,0,100));
+ if(S.cons.power===2&&S.cons.head===0)return info('弾劾できない','国王は弾劾の対象になりません。');
+ modal('弾劾・不信任決議',`<p>現在の政権：${PARTY[ep].n}</p><p>可決に必要な賛成：${need}%以上<br>賛成の見込み：<b>${sup}%</b></p>`,[
+  {t:'決議案を提出する（行動1）',cls:'pri',f:()=>{S.ap--;S.used.impeach=S.turn;
+   if(sup+R(-5,5)>=need){const np=Object.keys(S.seats).filter(p=>p!==ep).sort((a,b)=>S.seats[b]-S.seats[a])[0]||ep;S.execParty=np;S.legit=cl(S.legit-3);log(`【弾劾】議会は内閣を倒した。新政権は${PARTY[np].n}。`,'big');info('可決','内閣は倒れ、'+PARTY[np].n+'が政権を握った。')}
+   else{S.pc=Math.max(0,S.pc-2);log('弾劾決議は否決された。');info('否決','決議は否決された。あなたの政治資本が減った。')}after(true)}},
+  {t:'やめる',f:close}])}
+
+/* ---------- プレイヤーの法案・改憲・外交 ---------- */
+function lawBonus(){return S.role==='exec'?(S.cons.power===1?15:0):S.role==='leg'?10:0}
+function procText(){if(S.role==='ruler')return '勅令として、ただちに施行される。';if(S.role==='exec')return S.cons.power===1?'首相として法案を議会に出す。与党の後押しがある（+15%）。':'大統領として法案を議会に出す。議会の過半数が要る。';return '議長として採決を仕切る（+10%）。'+(S.cons.power===2?'ただし行政の長が拒否権を使うかもしれない。':'')}
+function openLaw(c,i){const L=law(c),o=L.o[i],d=delta(c,i);let lob=0;
+ const draw=()=>{const sup=support(d,lawBonus()+lob*6),bad=o.bad&&S.cons.rights.includes(o.bad);
+  let body=`<p>${esc(o.d)}</p>${effHTML(o)}${reactHTML(d)}`;
+  if(bad)body+=`<p class="warn" style="margin-top:10px">この法律は憲法の「${RN(o.bad)}」に反します。${S.cons.power===0?'施行すると正統性が下がります。':'最高裁に無効とされるおそれがあります。'}</p>`;
+  body+=`<p class="note" style="margin-top:10px">${procText()}</p>`;
+  const b=[];
+  if(S.role==='ruler')b.push({t:'勅令で施行する<small>行動を1使う</small>',cls:'pri',f:()=>{S.ap--;enact(c,i,'勅令');close();after()}});
+  else{body+=`<p>賛成の見込み：<b>${sup}%</b>（過半数で可決）${lob?`　根回し ${lob}回`:''}</p>`;
+   b.push({t:'根回しをする<small>政治資本1で +6%</small>',dis:S.pc-lob<1||lob>=3,f:()=>{lob++;draw()}});
+   b.push({t:'採決にかける<small>行動を1使う</small>',cls:'pri',f:()=>{S.ap--;S.pc-=lob;voteLaw(c,i,sup)}})}
+  b.push({t:'やめる',f:close});modal(`${L.n}：${o.n}`,body,b)};draw()}
+function voteLaw(c,i,sup){const L=law(c),o=L.o[i],fin=sup+R(-5,5);
+ if(fin<50){log(`法案「${L.n}：${o.n}」は議会で否決された。`);info('否決',`賛成は${r0(fin)}%にとどまり、法案は否決された。`);return after(true)}
+ if(S.role==='leg'&&S.cons.power===2&&partyOp(S.execParty,delta(c,i))<-.5){
+  if(fin>=67){enact(c,i,'拒否権を覆して可決');info('拒否権を覆した',`${roleName('exec')}は拒否権を使ったが、議会は3分の2以上の賛成（${r0(fin)}%）で再可決した。`)}
+  else{log(`${roleName('exec')}が法案「${L.n}：${o.n}」に拒否権を発動した。`);info('拒否権',`法案は可決されたが、${PARTY[S.execParty].n}の${roleName('exec')}が拒否権を発動した。覆すには3分の2の賛成が要る。`)}
+  return after(true)}
+ enact(c,i,'議会で可決');info('可決',`賛成${r0(fin)}%で法案は成立した。`);after(true)}
+function openCons(){const nc=S.draft,err=consErr(nc),d=consDelta(nc);let lob=0;
+ if(JSON.stringify(nc)===JSON.stringify(S.cons))return info('変更なし','改正案が現行憲法と同じです。');
+ if(err)return info('この案は成り立たない',err);
+ const draw=()=>{const bonus=S.role==='leg'?10:S.role==='exec'&&S.cons.power===1?10:0,sup=support(d,bonus+lob*6);
+  let body=`<p>新しい政体：<b>${(()=>{const o=S.cons;S.cons=nc;const g=govName();S.cons=o;return g})()}</b></p>${reactHTML(d,1)}`;
+  const b=[];
+  if(S.role==='ruler'){body+=`<p class="note" style="margin-top:10px">あなたの一存で改正できる。${nc.power>0?'権力を分けると、あなたは行政・立法・司法のどれかに憑依することになる。':''}</p>`;
+   b.push({t:'憲法を公布する<small>行動を2使う</small>',cls:'pri',dis:S.ap<2,f:()=>{S.ap-=2;close();applyCons(nc,HEADN[S.cons.head]+'の勅命で');after(true)}})}
+  else{body+=`<p class="note" style="margin-top:10px">憲法改正には議会の3分の2以上の賛成が要る。</p><p>賛成の見込み：<b>${sup}%</b>${lob?`　根回し ${lob}回`:''}</p>`;
+   b.push({t:'根回しをする<small>政治資本1で +6%</small>',dis:S.pc-lob<1||lob>=3,f:()=>{lob++;draw()}});
+   b.push({t:'改正案を採決にかける<small>行動を2使う</small>',cls:'pri',dis:S.ap<2,f:()=>{S.ap-=2;S.pc-=lob;const fin=sup+R(-5,5);close();
+    if(fin>=67)applyCons(nc,`議会が${r0(fin)}%の賛成で可決`);else{log(`憲法改正案は否決された（賛成${r0(fin)}%）。`);info('否決',`賛成${r0(fin)}%。3分の2に届かなかった。`)}after(true)}})}
+  b.push({t:'やめる',f:close});modal('憲法改正',body,b)};draw()}
+function warNeedsVote(){return S.cons.war===1&&S.cons.parl>0}
+function openWar(id){const n=nat(id);let lob=0;const d={arm:2,nob:1,mer:-1,com:-1};
+ const draw=()=>{const sup=support(d,(n.cb?10:0)+(n.rel<-50?10:0)+(S.role==='exec'&&S.cons.power===1?10:0)+lob*6);
+  let body=`<p>敵の軍事力 <b>${r0(n.mil)}</b>　我が国の戦力 <b>${r0(myPower(n))}</b>（同盟国の援軍を含む）</p>`;
+  body+=n.cb?'<p class="note">開戦の大義がある。</p>':'<p class="warn">開戦の大義がない。正統性が大きく下がる。</p>';
+  const b=[];
+  if(warNeedsVote()){body+=`<p class="note">憲法により、開戦には議会の承認が要る。</p><p>賛成の見込み：<b>${sup}%</b>${lob?`　根回し ${lob}回`:''}</p>`;
+   b.push({t:'根回しをする<small>政治資本1で +6%</small>',dis:S.pc-lob<1||lob>=3,f:()=>{lob++;draw()}})}
+  b.push({t:(warNeedsVote()?'議会に開戦を諮る':'宣戦布告する')+'<small>行動を1使う</small>',cls:'pri',f:()=>{S.ap--;S.pc-=lob;close();
+   if(warNeedsVote()&&sup+R(-5,5)<50){log(`${n.n}への開戦は議会に否決された。`);info('否決','議会は開戦を認めなかった。')}else declare(n,'us');after(true)}});
+  b.push({t:'やめる',f:close});modal(`${n.n}に宣戦布告`,body,b)};draw()}
+function openPeace(id){const n=nat(id);
+ modal(`${n.n}と講和交渉`,`<p>戦況：<b>${n.score>0?'+':''}${r0(n.score)}</b>（+100で完全勝利、-100で完全敗北）</p>`,[
+  ...peaceOpts(n).map(o=>({t:`${o.t}<small>${o.p<1?'受け入れられる見込み '+r0(o.p*100)+'%':'受け入れられる'}・行動を1使う</small>`,f:()=>{S.ap--;close();
+   if(Math.random()<o.p){makePeace(n,o.k);info('講和成立',S.log.at(-1).t)}else{log(`${n.n}は講和の提案を拒んだ。`);info('拒否',n.n+'は提案を拒んだ。')}after(true)}})),
+  {t:'やめる',f:close}])}
+function dip(id,k){const n=nat(id);if(S.ap<1)return;
+ if(k==='envoy'){const g=r0(15*sc());if(S.gold<g)return;S.gold-=g;n.rel=cl(n.rel+12,-100,100);log(n.n+'に親善の使節を送った。')}
+ if(k==='claim'){n.rel=cl(n.rel-20,-100,100);n.cb=true;log(n.n+'の領土に対する権利を宣言した。')}
+ if(k==='trade'){n.trade=!n.trade;log(n.n+(n.trade?'と通商条約を結んだ。':'との通商条約を破棄した。'));if(n.trade)fx({f:{mer:4}});else n.rel-=10}
+ if(k==='ally'){n.ally=!n.ally;log(n.n+(n.ally?'と同盟を結んだ。':'との同盟を破棄した。'));if(n.ally)fx({f:{arm:2}});else n.rel-=20}
+ S.ap--;after()}
+
+/* ---------- 司法 ---------- */
+function rule(ix,unc){const d=S.docket[ix];if(!d||S.ap<1)return;S.ap--;S.docket.splice(ix,1);const L=law(d.c);
+ if(S.laws[d.c]!==d.i){log('訴えの対象だった法律はすでに改められていた。');return after()}
+ const real=d.real&&S.cons.rights.includes(d.claim);
+ if(unc){if(real){fx({trust:6,legit:2});strike(d.c,'最高裁（あなた）')}
+  else{fx({trust:-8,enl:2});strike(d.c,'最高裁（あなた）',d.i===1?0:1);log('憲法に根拠の乏しい違憲判決に、政府と議会は強く反発した。')}}
+ else{if(real){fx({trust:-6,legit:-3});log(`「${L.n}」を合憲としたが、憲法の「${RN(d.claim)}」との矛盾を指摘する声が強い。`)}
+  else{fx({trust:3});log(`「${L.n}」をめぐる訴えを退けた。妥当な判断と受け止められた。`)}}
+ checkTrust();after()}
+function checkTrust(){if(S.role==='jud'&&S.trust<15){S.trust=40;log('司法の信頼は地に落ち、最高裁長官（あなた）は罷免された。','big');S.queue.push({k:'role',why:'fired'})}}
+
+/* ---------- モーダル ---------- */
+function modal(t,b,btns){$('#mt').textContent=t;$('#mb').innerHTML=b;const f=$('#mf');f.innerHTML='';
+ btns.forEach(x=>{const el=document.createElement('button');el.type='button';el.className=x.cls||'';el.innerHTML=x.t;if(x.dis)el.disabled=true;el.onclick=x.f;f.appendChild(el)});
+ $('#modal').hidden=false;setTimeout(()=>f.querySelector('button:not([disabled])')?.focus(),0)}
+function close(){$('#modal').hidden=true}
+function info(t,b){modal(t,`<p>${b}</p>`,[{t:'閉じる',cls:'pri',f:()=>{close();next()}}])}
+function after(keep){derive();save();render();if(!keep)next()}
+function done(){S.queue.shift();close();checkTrust();derive();save();render();next()}
+const ROLEINFO={
+ ruler:()=>'すべてを決める。法律は勅令ですぐに施行、外交も戦争も思いのまま。ただし不満が溜まれば革命が待っている。',
+ exec:()=>'外交・戦争・国家事業を指揮し、法案を議会に出す。'+(S.cons.power===2?'議会の法案に拒否権を持つ。':'議会の多数派に支えられ、法案を通しやすい。')+(S.cons.power===1||S.cons.head===1?'選挙で負ければ職を失う。':''),
+ leg:()=>'法律と憲法改正を採決する。内閣の法案を通すか潰すか、予算を握り、弾劾もできる。外交と戦争は内閣まかせ。',
+ jud:()=>'政府と議会が作った法律を憲法に照らして裁く。違憲判決で法律を無効にできる。司法の信頼を失えば罷免される。'};
+function next(){if(!$('#modal').hidden||!S)return;const q=S.queue[0];if(!q)return;
+ if(q.k==='start'){modal('憲法と王冠',`<p>架空の大陸の小さな王国を治めるシミュレーションです。国王として法律と憲法を定め、外交と戦争をさばき、時代の流れに向き合ってください。</p><p>権力を分ける憲法を作ると、あなたは<b>行政・立法・司法のどれかに憑依</b>して国を動かすことになります。</p><label class="lbl" for="nname">国の名前</label><input id="nname" type="text" value="アルデア" maxlength="12" autocomplete="off">`,
+  [{t:'即位する',cls:'pri',f:()=>{const v=($('#nname').value||'').trim().replace(/(王国|共和国)$/,'')||'アルデア';newGame(v);close();render();next()}}]);return}
+ if(q.k==='info'){modal(q.t,`<p>${q.b}</p>`,[{t:'閉じる',cls:'pri',f:done}]);return}
+ if(q.k==='over'){modal('国は滅んだ',`<p>${esc(natName())}は最後の領土を失い、地図から消えた。${S.year}年のことだった。</p>`,[{t:'もう一度はじめる',cls:'pri',f:()=>{S=null;try{localStorage.removeItem(KEY)}catch(e){};newGame('');S.queue=[{k:'start'}];close();render();next()}}]);return}
+ if(q.k==='role'){const why={cons:'新しい憲法のもとで、権力は三つに分かれた。',lost:'あなたは選挙に敗れ、職を去った。だが魂は消えない。',rev:`革命だ！ ${esc(q.was||'')}の時代は終わった。`,fired:'あなたは最高裁長官を罷免された。だが魂は消えない。'}[q.why]||'';
+  modal('誰に憑依する？',`<p>${why}あなたの魂は誰に宿る？</p>`,roles().map(r=>({t:`${roleName(r)}<small>${ROLEINFO[r]()}</small>`,cls:r===S.role?'':'',f:()=>{S.role=r;S.pc=Math.max(S.pc,2);log(`あなたは${roleName(r)}に憑依した。`,'big');done()}})));return}
+ if(q.k==='ev'){const e=EV.find(x=>x.id===q.id);if(!e){done();return}const d=typeof e.d==='function'?e.d(q.ctx):e.d;
+  modal(e.t,`<p>${esc(d)}</p>`,e.c.map(c=>({t:`${esc(c.t)}<small>${c.h?esc(c.h):''}</small><span class="chips">${fxText(c.e,q.ctx)}</span>`,f:()=>{fx(c.e,q.ctx);c.run&&c.run(q.ctx);log(`${e.t}：${c.t}`);done()}})));return}
+ if(q.k==='bill'){const L=law(q.c),o=L.o[q.i],d=delta(q.c,q.i),sup=support(d,S.cons.power===1?15:0);
+  if(S.laws[q.c]===q.i){done();return}
+  modal('内閣が法案を出してきた',`<p><b>${L.n}：${o.n}</b></p><p>${esc(o.d)}</p>${effHTML(o)}${reactHTML(d)}${o.bad&&S.cons.rights.includes(o.bad)?`<p class="warn" style="margin-top:8px">憲法の「${RN(o.bad)}」に反する内容です。</p>`:''}<p style="margin-top:10px">議会の賛成見込み：<b>${sup}%</b>。議長のあなたが議事を仕切れば、結果を15%ほど動かせる。</p>`,[
+   {t:'可決に導く',cls:'pri',f:()=>{if(sup+15+R(-5,5)>=50)enact(q.c,q.i,'内閣提出法案が可決');else log('議長の努力もむなしく、内閣の法案は否決された。');done()}},
+   {t:'否決に導く',f:()=>{if(sup-15+R(-5,5)>=50){enact(q.c,q.i,'内閣提出法案が可決');log('否決を図ったが、賛成多数で押し切られた。')}else{log(`内閣の法案「${L.n}：${o.n}」を否決した。`);S.pc=cl(S.pc+1,0,10)}done()}}]);return}
+ if(q.k==='pbill'){const L=law(q.c),o=L.o[q.i],d=delta(q.c,q.i),sup=support(d);
+  if(S.laws[q.c]===q.i){done();return}
+  modal('議会が法案を可決した',`<p><b>${L.n}：${o.n}</b></p><p>${esc(o.d)}</p>${effHTML(o)}${reactHTML(d)}<p style="margin-top:10px">議会の賛成：<b>${sup}%</b>。${roleName()}として署名するか、拒否権を使うかを決める。3分の2以上の賛成があれば拒否権は覆される。</p>`,[
+   {t:'署名して成立させる',cls:'pri',f:()=>{enact(q.c,q.i,'議会提出法案に署名');done()}},
+   {t:'拒否権を発動する',f:()=>{if(sup>=67){enact(q.c,q.i,'拒否権を覆して可決');S.legit=cl(S.legit-1)}else{log(`議会の法案「${L.n}：${o.n}」に拒否権を発動した。`);fx({f:{[PARTY[topParty()].w.mer?'mer':'nob']:-2}})}done()}}]);return}
+ if(q.k==='warvote'){const n=nat(q.id);if(!n||n.dead||n.war){done();return}
+  modal('開戦の承認を求められた',`<p>${PARTY[S.execParty].n}の内閣が、${esc(n.n)}への宣戦布告について議会の承認を求めている。</p><p>敵の軍事力 ${r0(n.mil)}、我が国 ${r0(S.mil)}。</p>`,[
+   {t:'開戦を承認する',cls:'pri',f:()=>{declare(n,'ai');done()}},{t:'承認しない',f:()=>{log(n.n+'への開戦を議会が拒んだ。');fx({f:{arm:-4,com:2}});done()}}]);return}
+ done()}
+
+/* ---------- 描画 ---------- */
+function renderMap(){const svg=$('#map'),r=27,w=Math.sqrt(3)*r,ox=w*.6,oy=r*1.1;
+ const cols=MAP[0].length,rows=MAP.length,W=ox*2+w*(cols+.5),H=oy*2+r*1.5*(rows-1)+r*.6;
+ svg.setAttribute('viewBox',`0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
+ const col=id=>id==='A'?'#d6402b':nat(id).c;
+ const ctr=h=>[ox+h.c*w+(h.r&1?w/2:0),oy+h.r*r*1.5];
+ const poly=(x,y,k=1)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-30);return (x+r*k*Math.cos(a)).toFixed(1)+','+(y+r*k*Math.sin(a)).toFixed(1)}).join(' ');
+ let s=`<defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b7a8f"/><stop offset="1" stop-color="#174c5c"/></linearGradient><linearGradient id="lit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#sea)" rx="10"/>`;
+ for(let i=0;i<7;i++){const x=(i*97)%W,y=20+(i*61)%(H-30);s+=`<path d="M${x} ${y} q10 -6 20 0 t20 0" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2"/>`}
+ S.hex.forEach(h=>{const[x,y]=ctr(h);s+=`<polygon points="${poly(x+2,y+4)}" fill="#0a2a33" opacity=".55"/>`});
+ S.hex.forEach(h=>{const[x,y]=ctr(h),c=col(h.o),en=h.o!=='A'&&nat(h.o).war;
+  s+=`<g class="hx" data-id="${h.o}"><polygon points="${poly(x,y,.97)}" fill="${c}" stroke="rgba(0,0,0,.28)" stroke-width="1.5"/><polygon points="${poly(x,y,.97)}" fill="url(#lit)"/>${en?`<polygon points="${poly(x,y,.8)}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 4" opacity=".8"/>`:''}${h.cap?`<circle cx="${x}" cy="${y}" r="6" fill="#fff"/><circle cx="${x}" cy="${y}" r="3" fill="${c}"/>`:''}</g>`});
+ ['A',...S.nat.filter(n=>!n.dead).map(n=>n.id)].forEach(id=>{const hs=owned(id);if(!hs.length)return;let cx=0,cy=0;hs.forEach(h=>{const[x,y]=ctr(h);cx+=x;cy+=y});cx/=hs.length;cy/=hs.length;
+  const n=id==='A'?null:nat(id),tag=n?(n.war?'交戦中':n.ally?'同盟':''):'あなたの国';
+  s+=`<text x="${cx}" y="${cy+(hs.some(h=>h.cap&&Math.abs(ctr(h)[1]-cy)<8)?-12:4)}" text-anchor="middle" font-size="${id==='A'?16:14}" font-weight="900" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="3.5" paint-order="stroke" style="pointer-events:none">${esc(natN(id))}</text>`;
+  if(tag)s+=`<text x="${cx}" y="${cy+(hs.some(h=>h.cap&&Math.abs(ctr(h)[1]-cy)<8)?-12:4)+17}" text-anchor="middle" font-size="12" font-weight="700" fill="${n&&n.war?'#ffd2c9':'#fff'}" stroke="rgba(0,0,0,.6)" stroke-width="3" paint-order="stroke" style="pointer-events:none">${tag}</text>`});
+ svg.innerHTML=s}
+function meter(n,v,c,tip){return `<div class="meter" title="${tip||''}"><span>${n}</span><i><span style="width:${cl(v)}%;background:${c}"></span></i><em>${r0(v)}</em></div>`}
+function renderSide(){const fr=freedom(),net=(S.inc??0)-(S.exp??0);
+ $('#side').innerHTML=`<div class="st">
+  <div><small>国庫</small><b style="color:${S.gold<0?'var(--neg)':'inherit'}">${r0(S.gold)}</b><small>${S.inc!=null?(net>=0?'+':'')+r0(net)+'/年':''}</small></div>
+  <div><small>経済</small><b>${r0(S.econ)}</b><small>成長 ${S.growth>=0?'+':''}${S.growth.toFixed(1)}%</small></div>
+  <div><small>人口</small><b>${r0(S.pop)}万</b><small>領土 ${owned('A').length}</small></div>
+  <div><small>軍事力</small><b>${r0(S.mil)}</b><small>${atWar()?'戦時':'平時'}</small></div>
+  <div><small>技術</small><b>${r0(S.tech)}</b><small>${S.era<3?'次の時代 '+ERA_T[S.era+1]:'最終時代'}</small></div>
+  <div><small>政治資本</small><b>${S.pc}</b><small>根回しに使う</small></div></div>
+  <div style="display:grid;gap:5px">
+  ${meter('安定',S.stab,S.stab<25?'var(--neg)':'var(--sea2)')}
+  ${meter('正統性',S.legit,'#7d55a8')}
+  ${meter('自由度',fr,'#2a8c9c')}
+  ${meter('啓蒙',S.enl,'#c29a2e',S.enl>fr?'啓蒙が自由度を上回ると不満が生まれる':'')}
+  ${S.weary?meter('厭戦',S.weary,'var(--neg)'):''}
+  ${S.role==='jud'?meter('司法の信頼',S.trust,'#5d6a7a'):''}
+  </div>
+  <div style="display:grid;gap:5px"><span class="lbl">派閥の満足度（右の数字は発言力）</span>
+  ${FK.map(f=>`<div class="meter"><span>${FAC[f].n} <small class="lbl">${pw()[f]}</small></span><i><span style="width:${S.sat[f]}%;background:${FAC[f].c}"></span></i><em style="color:${S.sat[f]<25?'var(--neg)':'inherit'}">${r0(S.sat[f])}</em></div>`).join('')}</div>`}
+const TABS=[['laws','政策と法律'],['cons','憲法'],['dip','外交と戦争'],['parl','議会'],['court','司法'],['log','年代記']];
+function renderTabs(){$('#tabs').innerHTML=TABS.map(([k,n])=>`<button type="button" data-tab="${k}" class="${S.tab===k?'on':''}">${n}${k==='court'&&S.role==='jud'&&S.docket.length?'（'+S.docket.length+'）':''}</button>`).join('')}
+function lockMsg(){return S.ap<1?'<p class="warn">今年の行動はもう残っていない。「次の年へ」で一年を進めよう。</p>':''}
+function panelLaws(){const ps=PROJ.filter(p=>p.r.includes(S.role));
+ let h=`<h2>${S.role==='jud'?'法律の一覧':'国家事業'}</h2>${lockMsg()}`;
+ if(ps.length)h+=`<div class="grid" style="margin-bottom:22px">${ps.map(p=>{const c=p.cost(),u=S.used[p.id]===S.turn;return `<div class="card"><h3>${p.n}</h3><p class="note">${p.d}${c?` 費用 ${c}。`:''}</p><button type="button" data-proj="${p.id}" ${S.ap<1||u||(c>S.gold)?'disabled':''}>${u?'今年は実施済み':'実施する（行動1）'}</button></div>`}).join('')}</div>`;
+ if(S.role==='jud')h+='<p class="note">司法は法律を作れない。違憲の訴えは「司法」タブで裁く。</p>';
+ else h+=`<h2>法律</h2><p class="note">選んだ案は${S.role==='ruler'?'勅令ですぐに施行される':'議会の採決にかけられる'}。行動を1使う。</p>`;
+ h+=`<div class="grid">${LAWS.map(L=>{const cur=L.o[S.laws[L.id]];return `<div class="card"><h3>${L.n}</h3><p class="note">${esc(cur.d)}</p>${cur.bad&&S.cons.rights.includes(cur.bad)?`<p class="warn">現行の法律は憲法の「${RN(cur.bad)}」に反している</p>`:''}<div class="opts">${L.o.map((o,i)=>{const on=i===S.laws[L.id],lock=(o.req||0)>S.era;return `<button type="button" class="${on?'on':''}" data-law="${L.id}" data-i="${i}" ${on||lock||S.ap<1||S.role==='jud'?'disabled':''} title="${lock?ERAS[o.req]+'から':''}">${o.n}${lock?`<small class="lbl">（${ERAS[o.req]}）</small>`:''}</button>`}).join('')}</div></div>`}).join('')}</div>`;
+ return h}
+function panelCons(){const c=S.cons,d=S.draft||(S.draft=JSON.parse(JSON.stringify(c)));
+ let h=`<h2>憲法</h2><p>現在の政体は<b>${govName()}</b>。あなたは<b>${roleName()}</b>。</p>`;
+ h+=S.role==='jud'?'<p class="note">最高裁長官は憲法を変えられない。憲法に照らして法律を裁くのが仕事だ。</p>':`<p class="note">${S.role==='ruler'?'あなたの一存で憲法を書きかえられる（行動2）。':'改正には議会の3分の2以上の賛成が要る（行動2）。'}変えたい所を選んでから「改正案を出す」を押す。</p>`;
+ h+=`<div class="grid">${CONS.map(C=>`<div class="card"><h3>${C.n}</h3><p class="note">現行：${C.o[c[C.id]].n}</p><div class="opts">${C.o.map((o,i)=>{const lock=(o.req||0)>S.era;return `<button type="button" class="${d[C.id]===i?'on':''}" data-cons="${C.id}" data-i="${i}" ${lock||S.role==='jud'?'disabled':''}>${o.n}${lock?`<small class="lbl">（${ERAS[o.req]}）</small>`:''}</button>`}).join('')}</div></div>`).join('')}
+ <div class="card"><h3>権利の章典</h3><p class="note">ここに書かれた権利に反する法律は、違憲になる。</p><div class="opts">${RIGHTS.map(r=>`<button type="button" class="${d.rights.includes(r.id)?'on':''}" data-right="${r.id}" ${S.role==='jud'?'disabled':''}>${r.n}${c.rights.includes(r.id)?'<small class="lbl">（現行）</small>':''}</button>`).join('')}</div></div></div>`;
+ if(S.role!=='jud'){const err=consErr(d);h+=`<div class="row" style="margin-top:16px">${err?`<span class="warn">${err}</span>`:''}<button type="button" class="pri" id="consgo" ${S.ap<2?'disabled':''}>改正案を出す（行動2）</button><button type="button" id="consreset">現行に戻す</button></div>`}
+ return h}
+function panelDip(){const can=isGov();
+ let h=`<h2>外交と戦争</h2><p>我が国の軍事力 <b>${r0(S.mil)}</b>${S.nat.some(n=>n.ally&&!n.dead)?'・同盟国あり':''}</p>${can?lockMsg():`<p class="note">${roleName()}は外交と戦争を直接は動かせない。${S.role==='leg'?'内閣が開戦を求めれば、議会で承認するかを決める。':''}</p>`}`;
+ h+=`<div class="grid">${S.nat.map(n=>{if(n.dead)return `<div class="card"><h3>${n.n}</h3><p class="note">滅亡した。</p></div>`;
+  const b=(k,t,dis)=>`<button type="button" data-dip="${n.id}" data-k="${k}" ${!can||S.ap<1||dis?'disabled':''}>${t}</button>`;
+  return `<div class="card" ${S.sel===n.id?'style="outline:3px solid var(--acc)"':''}><h3><span class="dot" style="background:${n.c}"></span>${n.n}</h3><p class="note">${n.gov}・軍事力 ${r0(n.mil)}・領土 ${owned(n.id).length}${n.cb?'・開戦の大義あり':''}</p>
+  <span class="lbl">関係 ${r0(n.rel)}</span><div class="rel"><b style="left:calc(${(n.rel+100)/2}% - 2px)"></b></div>
+  <div class="chips">${n.war?`<span class="chip n">交戦中　戦況 ${n.score>0?'+':''}${r0(n.score)}</span>`:''}${n.ally?'<span class="chip p">同盟</span>':''}${n.trade?'<span class="chip p">通商条約</span>':''}</div>
+  <div class="opts">${n.war?`<button type="button" class="pri" data-peace="${n.id}" ${!can||S.ap<1?'disabled':''}>講和交渉</button>`:
+   b('envoy',`使節を送る（国庫${r0(15*sc())}）`,S.gold<r0(15*sc()))+b('claim','領有権を主張する')+b('trade',n.trade?'通商条約を破棄':'通商条約を結ぶ',!n.trade&&n.rel<20)+b('ally',n.ally?'同盟を破棄':'同盟を結ぶ',!n.ally&&n.rel<50)+`<button type="button" data-war="${n.id}" ${!can||S.ap<1||!border(n.id)?'disabled':''}>宣戦布告</button>`}</div>
+  ${!n.war&&can?'<p class="note" style="margin-top:6px">通商条約は関係20以上、同盟は50以上で結べる。</p>':''}</div>`}).join('')}</div>`;
+ return h}
+function panelParl(){const c=S.cons;if(!c.parl)return '<h2>議会</h2><p>この国には議会がない。</p>';
+ const ps=Object.keys(S.seats).sort((a,b)=>S.seats[b]-S.seats[a]);
+ let h=`<h2>議会</h2><p>${CONS[2].o[c.parl].n}。${c.parl>=2?`次の総選挙は${S.nextElec}年。`:'議席は身分ごとに割り当てられる。'}</p>
+ <div class="seats" role="img" aria-label="議席の割合">${ps.map(p=>`<span style="width:${S.seats[p]}%;background:${PARTY[p].c}" title="${PARTY[p].n}"></span>`).join('')}</div>
+ <div class="legend">${ps.map(p=>`<span><span class="dot" style="background:${PARTY[p].c}"></span>${PARTY[p].n} ${S.seats[p]}%</span>`).join('')}</div>`;
+ if(c.power>0)h+=`<p style="margin-top:14px">行政の長：<b>${roleName('exec')}</b>（${S.role==='exec'?'あなた':PARTY[S.execParty].n}）</p>`;
+ h+=`<div class="grid" style="margin-top:14px">${Object.keys(PARTY).map(p=>`<div class="card"><h3><span class="dot" style="background:${PARTY[p].c}"></span>${PARTY[p].n}</h3><p class="note">支持層：${Object.keys(PARTY[p].w).map(f=>FAC[f].n).join('・')}</p></div>`).join('')}</div>`;
+ return h}
+function panelCourt(){const v=violations();
+ let h=`<h2>司法</h2>`;
+ h+=`<div class="card" style="margin-bottom:14px"><h3>権利の章典</h3><p>${S.cons.rights.length?S.cons.rights.map(RN).join('、'):'憲法に書かれた権利はない'}</p></div>`;
+ if(S.role==='jud'){h+=`<p>司法の信頼：<b>${r0(S.trust)}</b>（15を切ると罷免される）</p>${lockMsg()}<h3>係属中の訴え</h3>`;
+  h+=S.docket.length?`<div class="grid">${S.docket.map((d,i)=>{const L=law(d.c),o=L.o[d.i];return `<div class="card dk"><p class="lbl">${d.src}</p><h3>「${L.n}：${o.n}」</h3><p class="note">${esc(o.d)}</p><p>原告の主張：この法律は憲法の「${RN(d.claim)}」を侵している。</p><div class="opts"><button type="button" data-rule="${i}" data-u="1" ${S.ap<1?'disabled':''}>違憲とする</button><button type="button" data-rule="${i}" data-u="0" ${S.ap<1?'disabled':''}>合憲とする</button></div></div>`}).join('')}</div>`:'<p class="note">いまは訴えがない。年が進むと新しい訴えが届く。</p>';
+  h+='<p class="note" style="margin-top:12px">原告の言う権利が憲法に本当に書かれていて、法律がそれに反しているなら違憲。そうでなければ合憲が筋だ。筋の通った判決は信頼を高める。</p>'}
+ else h+=S.cons.power===0?'<p class="note">権力が集中しているため、裁判所は元首に逆らえない。</p>':'<p class="note">最高裁は、憲法に反する法律を見つけると無効にすることがある。</p>';
+ if(v.length)h+=`<p class="warn" style="margin-top:12px">憲法に反している現行法：${v.map(c=>law(c).n).join('、')}</p>`;
+ return h}
+function panelLog(){return `<h2>年代記</h2><ul class="log">${S.log.slice().reverse().map(l=>`<li class="${l.k}"><b>${l.y}</b><span>${esc(l.t)}</span></li>`).join('')}</ul>`}
+function render(){if(!S)return;
+ $('#nat').textContent=natName();$('#gov').textContent=govName();$('#era').textContent=ERAS[S.era];$('#who').textContent='あなたは：'+roleName();
+ $('#yr').textContent=S.year+'年';
+ $('#ap').innerHTML='行動 '+[0,1,2].map(i=>`<i class="${i<S.ap?'f':''}"></i>`).join('');
+ $('#pc').textContent='政治資本 '+S.pc;
+ $('#next').disabled=S.over;
+ renderMap();renderSide();renderTabs();
+ $('#panel').innerHTML={laws:panelLaws,cons:panelCons,dip:panelDip,parl:panelParl,court:panelCourt,log:panelLog}[S.tab]()}
+
+/* ---------- 新規・保存 ---------- */
+function newGame(name){const hex=[];MAP.forEach((row,r)=>[...row].forEach((ch,c)=>{if(ch!=='~')hex.push({c,r,o:ch,cap:CAPS[ch][0]===c&&CAPS[ch][1]===r})}));
+ S={v:1,name:name||'アルデア',year:1600,turn:1,era:0,ap:3,pc:1,role:'ruler',gold:120,econ:120,pop:300,mil:60,tech:0,enl:5,legit:72,stab:60,weary:0,smod:0,trust:60,growth:1,
+  sat:{},mod:{nob:0,cle:0,mer:0,com:0,arm:0},laws:{tax:1,priv:0,army:0,rel:0,press:1,trade:0,land:0,edu:0,labor:0,police:1,welfare:0},
+  cons:{head:0,power:0,parl:1,war:0,rights:[]},seats:{},execParty:'cons',nextElec:1604,
+  nat:NAT0.map(n=>({...n,war:false,ally:false,trade:false,score:0,cb:false,dead:false})),hex,docket:[],log:[],queue:[],tab:'laws',over:false,draft:null,used:{},recent:[],sel:null};
+ FK.forEach(f=>S.sat[f]=target(f));elect();derive();
+ log(`あなたは${natName()}の国王として即位した。`,'big');
+ S.queue.push({k:'info',t:'即位',b:`${S.year}年、あなたは${esc(natName())}の王冠を戴いた。<br><br>毎年<b>3回の行動</b>で、法律を変え、憲法を書きかえ、外交や国家事業を行える。終わったら「次の年へ」。<br><br>民衆の不満と啓蒙思想の広がりには気をつけて。いつか、権力を手放すかどうか決める日が来る。`})}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ---------- 操作 ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('button,[data-id]');if(!t||!S)return;const ds=t.dataset;
+ if(ds.tab){S.tab=ds.tab;S.sel=null;render();return}
+ if(ds.law&&S.ap>0)return openLaw(ds.law,+ds.i);
+ if(ds.proj)return doProj(PROJ.find(p=>p.id===ds.proj));
+ if(ds.cons){S.draft[ds.cons]=+ds.i;render();return}
+ if(ds.right){const r=S.draft.rights,i=r.indexOf(ds.right);i<0?r.push(ds.right):r.splice(i,1);render();return}
+ if(t.id==='consgo')return openCons();
+ if(t.id==='consreset'){S.draft=null;render();return}
+ if(ds.dip)return dip(ds.dip,ds.k);
+ if(ds.war)return openWar(ds.war);
+ if(ds.peace)return openPeace(ds.peace);
+ if(ds.rule)return rule(+ds.rule,ds.u==='1');
+ if(t.id==='next')return endTurn();
+ if(t.id==='reset')return modal('最初からやり直す？','<p>今の国の歩みは消えてしまう。</p>',[{t:'やり直す',cls:'pri',f:()=>{close();S.queue=[{k:'start'}];next()}},{t:'やめる',f:close}]);
+ if(ds.id&&t.closest('#map')){if(ds.id!=='A'){S.tab='dip';S.sel=ds.id}else S.tab='laws';render();$('#tabs').scrollIntoView({behavior:'smooth',block:'start'})}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden&&!S.queue.length)close()});
+
+function start(d){if(d&&d.S)S=d.S;else{try{const t=localStorage.getItem(KEY);if(t)S=JSON.parse(t)}catch(e){S=null}}
+ if(!S||S.v!==1){newGame('');S.queue=[{k:'start'}]}
+ render();next()}
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
